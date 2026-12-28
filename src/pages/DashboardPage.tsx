@@ -28,7 +28,7 @@ import { BALANCE_HISTORY_DATA } from '../data/demoData';
 import { shortenAddress } from '../lib/crypto';
 import { addressExplorerUrl, QMS_NETWORK_CONFIG, txExplorerUrl } from '../lib/network';
 import type { TransactionRecord } from '../types/wallet';
-import { Badge, Button, Card, Modal, NoticeBanner, ScoreRing } from '../components/ui';
+import { Badge, Button, Card, Input, Modal, NoticeBanner, ScoreRing } from '../components/ui';
 
 const formatUsd = (value: number, hidden: boolean) =>
   hidden
@@ -52,6 +52,7 @@ export const DashboardPage: React.FC = () => {
     liveQms,
     isRefreshingLive,
     refreshLiveQms,
+    syncWalletDerivation,
     tokens,
     transactions,
     totalBalanceUsd,
@@ -68,6 +69,11 @@ export const DashboardPage: React.FC = () => {
   } = useWallet();
 
   const [selectedTx, setSelectedTx] = useState<TransactionRecord | null>(null);
+  const [syncModalOpen, setSyncModalOpen] = useState(false);
+  const [syncPasscode, setSyncPasscode] = useState('');
+  const [syncError, setSyncError] = useState('');
+  const [syncing, setSyncing] = useState(false);
+  const isLegacyAddress = Boolean(vaultRecord && vaultRecord.derivation !== 'bip44-evm');
   const isDecoy = settings.decoyVaultEnabled;
   const qmsToken = tokens.find((t) => t.symbol === 'QMS');
   const displayTotalBalanceUsd = isDecoy ? 418.4 : totalBalanceUsd;
@@ -125,6 +131,29 @@ export const DashboardPage: React.FC = () => {
             >
               Exit Decoy Preview
             </button>
+          </div>
+        </NoticeBanner>
+      )}
+
+      {/* Legacy Pre-Upgrade Address Warning */}
+      {isLegacyAddress && networkMode === 'testnet' && (
+        <NoticeBanner tone="warn" title="Upgrade Required: Legacy Preview Address Detected">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              This wallet was created before real BIP-44 EVM derivation was enabled. Sync it to
+              your real QMS Testnet signing address before claiming faucet tokens or sending.
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setSyncError('');
+                setSyncPasscode('');
+                setSyncModalOpen(true);
+              }}
+            >
+              Sync Real EVM Address
+            </Button>
           </div>
         </NoticeBanner>
       )}
@@ -747,6 +776,60 @@ export const DashboardPage: React.FC = () => {
             </Button>
           </div>
         )}
+      </Modal>
+
+      {/* Sync Legacy Address to BIP-44 EVM Modal */}
+      <Modal
+        open={syncModalOpen}
+        onClose={() => setSyncModalOpen(false)}
+        title="Sync Real EVM Signing Address"
+        subtitle="Derives your true MetaMask-compatible QMS Testnet address (m/44'/60'/0'/0/0) from your encrypted recovery phrase."
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!syncPasscode) {
+              setSyncError('Enter your vault passcode to verify and sync.');
+              return;
+            }
+            setSyncing(true);
+            setSyncError('');
+            try {
+              await syncWalletDerivation(syncPasscode);
+              setSyncModalOpen(false);
+              setSyncPasscode('');
+            } catch {
+              setSyncError('Incorrect passcode. Unable to decrypt vault.');
+            } finally {
+              setSyncing(false);
+            }
+          }}
+          className="space-y-4"
+        >
+          <Input
+            type="password"
+            label="Vault Passcode"
+            placeholder="Enter vault passcode"
+            value={syncPasscode}
+            onChange={(e) => {
+              setSyncPasscode(e.target.value);
+              setSyncError('');
+            }}
+            error={syncError}
+          />
+          <NoticeBanner tone="info">
+            Your recovery phrase is decrypted strictly in memory to compute the real BIP-44
+            address, then discarded immediately.
+          </NoticeBanner>
+          <div className="flex gap-2.5">
+            <Button type="button" variant="secondary" onClick={() => setSyncModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" fullWidth loading={syncing}>
+              Verify & Sync Address
+            </Button>
+          </div>
+        </form>
       </Modal>
     </div>
   );

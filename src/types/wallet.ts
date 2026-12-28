@@ -156,6 +156,7 @@ export interface EncryptedVaultRecord {
   version: 1;
   walletId: string;
   displayAddress: string;
+  derivation?: 'bip44-evm' | 'legacy-preview';
   authMethod: AuthMethod;
   createdAt: string;
   recoveryBackedUp: boolean;

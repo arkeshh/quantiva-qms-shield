@@ -121,6 +121,7 @@ export async function createEncryptedVault(options: {
     version: 1,
     walletId,
     displayAddress,
+    derivation: 'bip44-evm',
     authMethod: options.authMethod,
     createdAt: new Date().toISOString(),
     recoveryBackedUp: options.recoveryBackedUp,

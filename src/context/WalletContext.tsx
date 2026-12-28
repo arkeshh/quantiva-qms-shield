@@ -9,6 +9,7 @@ import {
   clearEncryptedVault,
   createEncryptedVault,
   decryptVaultSecret,
+  derivePreviewAddress,
   detectDeviceCapabilities,
   loadEncryptedVault,
   saveVaultMetadata,
@@ -132,6 +133,7 @@ interface WalletContextValue {
     passcode: string;
     note?: string;
   }) => Promise<LiveSendResult>;
+  syncWalletDerivation: (passcode: string) => Promise<string>;
 
   // Auth & Vault
   vaultRecord: EncryptedVaultRecord | null;
@@ -397,6 +399,22 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return record;
   };
 
+  const syncWalletDerivation: WalletContextValue['syncWalletDerivation'] = async (passcode) => {
+    if (!vaultRecord) throw new Error('No wallet initialized.');
+    const mnemonic = await decryptVaultSecret(vaultRecord, passcode);
+    const realAddress = await derivePreviewAddress(mnemonic);
+    const updated: EncryptedVaultRecord = {
+      ...vaultRecord,
+      displayAddress: realAddress,
+      derivation: 'bip44-evm',
+    };
+    saveVaultMetadata(updated);
+    setVaultRecord(updated);
+    notify('Wallet address synced to real BIP-44 EVM address.', 'emerald');
+    await refreshLiveQms(realAddress);
+    return realAddress;
+  };
+
   const markRecoveryBackedUp = () => {
     if (!vaultRecord) return;
     const updated = { ...vaultRecord, recoveryBackedUp: true };
@@ -650,7 +668,12 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }) => {
     if (!vaultRecord) throw new Error('No wallet initialized.');
     const mnemonic = await decryptVaultSecret(vaultRecord, passcode);
-    const result = await sendLiveQmsTransfer({ mnemonic, to, amountQms });
+    const result = await sendLiveQmsTransfer({
+      mnemonic,
+      to,
+      amountQms,
+      expectedFrom: vaultRecord.displayAddress,
+    });
 
     const newTx: TransactionRecord = {
       id: `tx-live-${Date.now()}`,
@@ -1047,6 +1070,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         isRefreshingLive,
         refreshLiveQms,
         sendRealQmsTransfer,
+        syncWalletDerivation,
         vaultRecord,
         isLocked,
         setIsLocked,

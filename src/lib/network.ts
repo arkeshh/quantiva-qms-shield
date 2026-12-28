@@ -177,13 +177,27 @@ export async function sendLiveQmsTransfer(params: {
   mnemonic: string;
   to: string;
   amountQms: number;
+  expectedFrom?: string;
 }): Promise<LiveSendResult> {
   const provider = getQmsProvider();
-  const wallet = ethers.Wallet.fromPhrase(params.mnemonic.trim(), provider);
+  const normalizedMnemonic = params.mnemonic.trim().toLowerCase().replace(/\s+/g, ' ');
+  const wallet = ethers.Wallet.fromPhrase(normalizedMnemonic, provider);
+
+  if (
+    params.expectedFrom &&
+    wallet.address.toLowerCase() !== params.expectedFrom.trim().toLowerCase()
+  ) {
+    throw new Error(
+      `Address mismatch: this encrypted recovery phrase derives ${wallet.address}, not the legacy displayed address ${params.expectedFrom}. Please sync your wallet address on Home or create a fresh QMS Testnet wallet.`
+    );
+  }
+
+  // Accept valid lowercase or mixed-case 0x addresses cleanly (normalizes to EIP-55)
+  const cleanTo = ethers.getAddress(params.to.trim().toLowerCase());
   const value = ethers.parseEther(params.amountQms.toString());
 
   const txResponse = await wallet.sendTransaction({
-    to: params.to.trim(),
+    to: cleanTo,
     value,
   });
 

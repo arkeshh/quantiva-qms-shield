@@ -374,7 +374,7 @@ export const TransferPage: React.FC = () => {
                     type="button"
                     onClick={() => {
                       setTxKind('send');
-                      setRecipient('0x99F1A00d827C2314A05b98E31F00C8e23D42a819');
+                      setRecipient('0x99f1A00d827c2314a05b98E31F00c8e23D42a819');
                       setAmount('500');
                       setError('');
                     }}
@@ -388,7 +388,7 @@ export const TransferPage: React.FC = () => {
                       setTxKind('approve');
                       setTokenSymbol('USDC');
                       setIsUnlimited(true);
-                      setRecipient('0x6B41E22f9C10a44B7d32E99c14D55A0912E8c412');
+                      setRecipient('0x6b41e22F9c10A44b7D32E99C14d55a0912E8c412');
                       setError('');
                     }}
                     className="px-2.5 py-1 rounded-full text-[11px] border border-[var(--warn-border)] bg-[var(--warn-bg)] text-[var(--warn-text)] cursor-pointer hover:opacity-90"
