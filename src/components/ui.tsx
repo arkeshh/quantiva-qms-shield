@@ -1,0 +1,351 @@
+import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { Loader2, X, Info } from 'lucide-react';
+
+export type BadgeTone = 'emerald' | 'mint' | 'neutral' | 'warn' | 'danger' | 'demo';
+
+export const Badge: React.FC<{
+  children: React.ReactNode;
+  tone?: BadgeTone;
+  className?: string;
+  icon?: React.ReactNode;
+}> = ({ children, tone = 'neutral', className = '', icon }) => {
+  const styles: Record<BadgeTone, string> = {
+    emerald:
+      'bg-[var(--accent-soft)] text-[var(--accent-text)] border border-[#16A878]/25',
+    mint:
+      'bg-[var(--mint-badge-bg)] text-[var(--mint-badge-text)] border border-[#B8F3D8]/25',
+    neutral:
+      'bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] border border-[var(--border-subtle)]',
+    warn:
+      'bg-[var(--warn-bg)] text-[var(--warn-text)] border border-[var(--warn-border)]',
+    danger:
+      'bg-[var(--danger-bg)] text-[var(--danger-text)] border border-[var(--danger-border)]',
+    demo:
+      'bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] border border-dashed border-[var(--border-strong)]',
+  };
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium tracking-[0.01em] whitespace-nowrap ${styles[tone]} ${className}`}
+    >
+      {icon}
+      {children}
+    </span>
+  );
+};
+
+export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
+  size?: 'sm' | 'md' | 'lg';
+  loading?: boolean;
+  fullWidth?: boolean;
+  icon?: React.ReactNode;
+}
+
+export const Button: React.FC<ButtonProps> = ({
+  variant = 'primary',
+  size = 'md',
+  loading = false,
+  fullWidth = false,
+  icon,
+  children,
+  className = '',
+  disabled,
+  ...props
+}) => {
+  const variants = {
+    primary:
+      'bg-[#16A878] hover:bg-[#139368] text-white border border-transparent shadow-xs disabled:opacity-50',
+    secondary:
+      'bg-[var(--bg-surface-subtle)] hover:bg-[var(--border-subtle)] text-[var(--text-primary)] border border-[var(--border-subtle)] disabled:opacity-50',
+    outline:
+      'bg-transparent hover:bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] border border-[var(--border-strong)] disabled:opacity-50',
+    ghost:
+      'bg-transparent hover:bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent disabled:opacity-50',
+    danger:
+      'bg-[var(--danger-bg)] hover:bg-[#d64f45]/20 text-[var(--danger-text)] border border-[var(--danger-border)] disabled:opacity-50',
+  };
+
+  const sizes = {
+    sm: 'h-8 px-3 text-xs rounded-[10px] gap-1.5',
+    md: 'h-10 px-4 text-sm rounded-[12px] gap-2',
+    lg: 'h-12 px-5 text-sm rounded-[12px] gap-2 font-semibold',
+  };
+
+  return (
+    <button
+      disabled={disabled || loading}
+      className={`inline-flex items-center justify-center font-medium transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed ${variants[variant]} ${sizes[size]} ${
+        fullWidth ? 'w-full' : ''
+      } ${className}`}
+      {...props}
+    >
+      {loading ? <Loader2 className="w-4 h-4 animate-spin shrink-0" /> : icon}
+      <span>{children}</span>
+    </button>
+  );
+};
+
+export const Card: React.FC<{
+  children: React.ReactNode;
+  className?: string;
+  elevated?: boolean;
+  padding?: 'none' | 'sm' | 'md' | 'lg';
+}> = ({ children, className = '', elevated = false, padding = 'md' }) => {
+  const paddings = {
+    none: '',
+    sm: 'p-4',
+    md: 'p-5',
+    lg: 'p-6',
+  };
+  return (
+    <div
+      className={`${elevated ? 'surface-elevated' : 'surface-card'} ${paddings[padding]} ${className}`}
+    >
+      {children}
+    </div>
+  );
+};
+
+export const SectionHeader: React.FC<{
+  title: string;
+  description?: string;
+  badge?: React.ReactNode;
+  action?: React.ReactNode;
+}> = ({ title, description, badge, action }) => (
+  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-5">
+    <div className="min-w-0">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <h1 className="font-display text-xl sm:text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+          {title}
+        </h1>
+        {badge}
+      </div>
+      {description && (
+        <p className="mt-1 text-sm text-[var(--text-secondary)] max-w-2xl leading-relaxed">
+          {description}
+        </p>
+      )}
+    </div>
+    {action && <div className="shrink-0 flex items-center gap-2">{action}</div>}
+  </div>
+);
+
+export const NoticeBanner: React.FC<{
+  tone?: 'info' | 'warn' | 'danger' | 'emerald';
+  title?: string;
+  children: React.ReactNode;
+  icon?: React.ReactNode;
+  className?: string;
+}> = ({ tone = 'info', title, children, icon, className = '' }) => {
+  const tones = {
+    info: 'bg-[var(--bg-surface-subtle)] border-[var(--border-subtle)] text-[var(--text-secondary)]',
+    warn: 'bg-[var(--warn-bg)] border-[var(--warn-border)] text-[var(--warn-text)]',
+    danger: 'bg-[var(--danger-bg)] border-[var(--danger-border)] text-[var(--danger-text)]',
+    emerald: 'bg-[var(--accent-soft)] border-[#16A878]/25 text-[var(--accent-text)]',
+  };
+
+  return (
+    <div
+      className={`flex items-start gap-3 p-3.5 rounded-[12px] border text-xs leading-relaxed ${tones[tone]} ${className}`}
+    >
+      <div className="shrink-0 mt-0.5">{icon ?? <Info className="w-4 h-4" />}</div>
+      <div className="min-w-0 flex-1">
+        {title && <div className="font-semibold mb-0.5 text-[12.5px]">{title}</div>}
+        <div>{children}</div>
+      </div>
+    </div>
+  );
+};
+
+export const Modal: React.FC<{
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  subtitle?: string;
+  children: React.ReactNode;
+  maxWidth?: string;
+}> = ({ open, onClose, title, subtitle, children, maxWidth = 'max-w-lg' }) => {
+  useEffect(() => {
+    if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#06120e]/85 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        className={`w-full ${maxWidth} max-h-[88vh] flex flex-col border border-[var(--border-strong)] rounded-t-[20px] sm:rounded-[18px] shadow-2xl overflow-hidden animate-fade-in`}
+        style={{ backgroundColor: 'var(--bg-surface)' }}
+      >
+        <div
+          className="flex items-start justify-between gap-4 px-5 pt-5 pb-3.5 sm:px-6 sm:pt-6 border-b border-[var(--border-subtle)] shrink-0"
+          style={{ backgroundColor: 'var(--bg-surface)' }}
+        >
+          <div>
+            <h2 className="font-display text-lg font-bold text-[var(--text-primary)] tracking-[-0.015em]">
+              {title}
+            </h2>
+            {subtitle && (
+              <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
+                {subtitle}
+              </p>
+            )}
+          </div>
+          <button
+            onClick={onClose}
+            aria-label="Close modal"
+            className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)] transition-colors cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <div className="overflow-y-auto px-5 py-4 sm:px-6 sm:py-5 pb-safe">{children}</div>
+      </div>
+    </div>,
+    document.body
+  );
+};
+
+export const Toggle: React.FC<{
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  label?: string;
+  disabled?: boolean;
+}> = ({ checked, onChange, label, disabled }) => (
+  <button
+    type="button"
+    role="switch"
+    aria-checked={checked}
+    aria-label={label}
+    disabled={disabled}
+    onClick={() => onChange(!checked)}
+    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed ${
+      checked
+        ? 'bg-[#16A878] border-[#16A878]'
+        : 'bg-[var(--bg-surface-subtle)] border-[var(--border-strong)]'
+    }`}
+  >
+    <span
+      className={`pointer-events-none inline-block h-4.5 w-4.5 rounded-full bg-white shadow-xs transition-transform duration-150 mt-[2px] ${
+        checked ? 'translate-x-[21px]' : 'translate-x-[2px]'
+      }`}
+    />
+  </button>
+);
+
+export const Input: React.FC<
+  React.InputHTMLAttributes<HTMLInputElement> & { label?: string; error?: string; hint?: string }
+> = ({ label, error, hint, className = '', id, ...props }) => {
+  const inputId = id ?? label?.toLowerCase().replace(/\s+/g, '-');
+  return (
+    <div className="w-full">
+      {label && (
+        <label
+          htmlFor={inputId}
+          className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5"
+        >
+          {label}
+        </label>
+      )}
+      <input
+        id={inputId}
+        className={`w-full h-10 px-3.5 rounded-[12px] text-sm bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] border transition-colors ${
+          error
+            ? 'border-[#d64f45] focus-visible:outline-[#d64f45]'
+            : 'border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
+        } ${className}`}
+        {...props}
+      />
+      {error && <p className="mt-1 text-xs text-[var(--danger-text)]">{error}</p>}
+      {!error && hint && <p className="mt-1 text-[11px] text-[var(--text-muted)]">{hint}</p>}
+    </div>
+  );
+};
+
+export const EmptyState: React.FC<{
+  icon: React.ReactNode;
+  title: string;
+  description: string;
+  action?: React.ReactNode;
+}> = ({ icon, title, description, action }) => (
+  <div className="flex flex-col items-center justify-center text-center py-10 px-4">
+    <div className="w-11 h-11 rounded-[12px] bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-secondary)] mb-3">
+      {icon}
+    </div>
+    <p className="text-sm font-semibold text-[var(--text-primary)]">{title}</p>
+    <p className="text-xs text-[var(--text-secondary)] mt-1 max-w-xs leading-relaxed">
+      {description}
+    </p>
+    {action && <div className="mt-4">{action}</div>}
+  </div>
+);
+
+export const ScoreRing: React.FC<{
+  score: number;
+  size?: number;
+  strokeWidth?: number;
+  label?: string;
+}> = ({ score, size = 76, strokeWidth = 6, label }) => {
+  const clamped = Math.max(0, Math.min(100, score));
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const offset = circumference - (clamped / 100) * circumference;
+  const strokeColor = clamped >= 75 ? '#16A878' : clamped >= 50 ? '#d99b26' : '#d64f45';
+
+  return (
+    <div className="relative inline-flex items-center justify-center" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90">
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke="var(--border-subtle)"
+          strokeWidth={strokeWidth}
+        />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke={strokeColor}
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+          style={{ transition: 'stroke-dashoffset 320ms ease' }}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
+        <span className="font-display text-lg font-bold text-[var(--text-primary)] tabular-nums">
+          {clamped}
+        </span>
+        {label && (
+          <span className="text-[9px] uppercase tracking-[0.06em] text-[var(--text-secondary)] mt-0.5">
+            {label}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+};

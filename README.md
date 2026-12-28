@@ -1,0 +1,68 @@
+# Quantiva — QMS Shield
+
+**Your assets. Your control. Your protection.**
+
+A security-first, responsive crypto wallet interface designed for the QMS ecosystem, built with the **Emerald Noir** design system (`#10251F`, `#16A878`, `#B8F3D8`, `#F5F7F5`, `#252D2A`, `#89958E`).
+
+---
+
+## Features
+
+- **Onboarding & Secure Local Vault:** Create new wallet (real BIP-39 12-word generation & 2-word verification challenge), import existing wallet (BIP-39 checksum validation), Google/Apple account-discovery preview (with explicit notice that social sign-in never directly protects private keys), and real browser WebAuthn / platform biometric capability detection.
+- **Dashboard (`Home`):** Total balance with hide/show toggle, QMS balance pill, Spending vs. Protected Vault allocation, 30-day trend chart, Wallet Health Score, and recent activity inspector.
+- **Protected Vault (`Vault`):** Separate spending and protected reserves, custom lock duration, withdrawal cooling-off delay, cancellation during delay, simulated guardian approval, emergency freeze, and lock history.
+- **Transfer & Transaction Intelligence (`Transfer`):** Send/simulate transfers and token approvals with pre-sign risk labels (`Low Risk`, `Caution`, `High Risk`), plain-language explanations, gas estimates, and a real scannable SVG QR code on the Receive tab.
+- **DApp Security Center (`Explore`):** Connection ≠ Signature ≠ Approval education, website/contract reputation checker, connected DApps management, and token approval revocation.
+- **Security Center (`Security`):**
+  - **QMS Guardian:** Sample alerts, triage, auto-freeze rule, panic button, and explicit monitoring limitations.
+  - **Quantum Security Center:** Honest readiness score (capped until live PQ signing exists), upgrade roadmap, and educational Quantum Threat Simulator.
+  - **Recovery & Identity:** Trusted guardians, recovery delay, device/session management, and recovery simulation.
+  - **Controls & Scope:** Safe Mode allowlist, daily spending limit, default withdrawal delay, experimental Decoy Vault simulation toggle, and Implementation Status Matrix.
+  - **Timeline:** Filterable wallet and security activity log.
+
+---
+
+## Implementation Transparency
+
+| Capability | Status | Notes |
+| --- | --- | --- |
+| Local `AES-256-GCM` + `PBKDF2-SHA256` vault storage | Implemented | Web Crypto API; plaintext keys/phrases are never stored |
+| BIP-39 phrase generation & validation | Implemented | `@scure/bip39` with browser CSPRNG entropy |
+| WebAuthn / biometric capability check | Implemented | Probes real browser APIs; RP server pending |
+| Scannable QR code on Receive tab | Implemented | `qrcode.react` rendered locally |
+| Dark/Light Emerald Noir UI & local state persistence | Implemented | Responsive across desktop, tablet, and mobile |
+| Protected Vault time-locks, Guardian alerts & TX simulation | Simulated | Local state machine pending live QMS RPC/contracts |
+| Experimental Decoy Vault | Simulated | Placeholder balances only; no real funds |
+| QMS Testnet/Mainnet RPC & live settlement | Upcoming | Modular adapter ready in `src/lib/network.ts` |
+| Post-quantum smart-account & hybrid signatures | Upcoming | Wallet is **not yet quantum-safe** |
+
+> **Important:** Quantiva makes no absolute security claims (such as "100% hack-proof" or "quantum-proof"). On-chain balances, alerts, and contract simulations are clearly labeled as demo data until official QMS endpoints are connected and verified.
+
+---
+
+## Run Locally
+
+```bash
+npm install
+npm run dev
+```
+
+Build for production:
+
+```bash
+npm run typecheck
+npm run build
+```
+
+---
+
+## Tech Stack
+
+- **React 18** + **TypeScript** + **Vite 6**
+- **Tailwind CSS v4**
+- **Web Crypto API** (`AES-256-GCM`, `PBKDF2-SHA256`)
+- **`@scure/bip39`**, **`qrcode.react`**, **`lucide-react`**, **`recharts`**
+
+---
+
+*Before public launch, verify trademark availability, domains, and existing projects using the name **Quantiva**.*

@@ -1,0 +1,183 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* Core Emerald Noir Palette */
+  --color-deep-forest: #10251f;
+  --color-emerald: #16a878;
+  --color-emerald-hover: #139368;
+  --color-mint: #b8f3d8;
+  --color-soft-white: #f5f7f5;
+  --color-charcoal: #252d2a;
+  --color-slate-grey: #89958e;
+
+  /* Typography */
+  --font-display: "Plus Jakarta Sans", "Manrope", "Inter", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Semantic Radius */
+  --radius-card: 16px;
+  --radius-button: 12px;
+  --radius-pill: 9999px;
+}
+
+:root {
+  color-scheme: light;
+  --bg-app: #f5f7f5;
+  --bg-sidebar: #eef2ef;
+  --bg-surface: #ffffff;
+  --bg-surface-elevated: #f9fbf9;
+  --bg-surface-subtle: #eaf0ec;
+  --border-subtle: #dce3df;
+  --border-strong: #c6d1cb;
+  --text-primary: #10251f;
+  --text-body: #252d2a;
+  --text-secondary: #5c6a63;
+  --text-muted: #76847d;
+  --accent: #16a878;
+  --accent-hover: #128e65;
+  --accent-soft: #e3f7ee;
+  --accent-text: #0f7654;
+  --mint-badge-bg: #dff6eb;
+  --mint-badge-text: #0e6f4f;
+  --warn-bg: #fef7e6;
+  --warn-border: #f0d799;
+  --warn-text: #8c5d0c;
+  --danger-bg: #fdf0ef;
+  --danger-border: #f0c2be;
+  --danger-text: #a52e27;
+  --shadow-card: 0 1px 2px rgba(16, 37, 31, 0.04), 0 4px 12px rgba(16, 37, 31, 0.02);
+}
+
+.dark {
+  color-scheme: dark;
+  --bg-app: #10251f;
+  --bg-sidebar: #0c1d18;
+  --bg-surface: #182f28;
+  --bg-surface-elevated: #252d2a;
+  --bg-surface-subtle: #142a23;
+  --border-subtle: #244037;
+  --border-strong: #325449;
+  --text-primary: #f5f7f5;
+  --text-body: #e3eae6;
+  --text-secondary: #89958e;
+  --text-muted: #708078;
+  --accent: #16a878;
+  --accent-hover: #1bb884;
+  --accent-soft: rgba(22, 168, 120, 0.14);
+  --accent-text: #b8f3d8;
+  --mint-badge-bg: rgba(184, 243, 216, 0.12);
+  --mint-badge-text: #b8f3d8;
+  --warn-bg: rgba(217, 155, 38, 0.12);
+  --warn-border: rgba(217, 155, 38, 0.3);
+  --warn-text: #f3c872;
+  --danger-bg: rgba(214, 79, 69, 0.13);
+  --danger-border: rgba(214, 79, 69, 0.32);
+  --danger-text: #f29d96;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--bg-app);
+  color: var(--text-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.surface-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+  border-radius: 16px;
+}
+
+.surface-elevated {
+  background-color: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+}
+
+.surface-subtle {
+  background-color: var(--bg-surface-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Custom calm scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-subtle);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-strong);
+}
+
+/* Subtle emerald focus ring */
+*:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Respect safe areas on mobile */
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+@media print {
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+}
+
+@keyframes fadeInSoft {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeInSoft 180ms ease-out;
+}

@@ -1,0 +1,646 @@
+import React, { useState } from 'react';
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  Lock,
+  Shield,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
+  Vault,
+} from 'lucide-react';
+import {
+  Area,
+  AreaChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { useWallet } from '../context/WalletContext';
+import { BALANCE_HISTORY_DATA } from '../data/demoData';
+import { shortenAddress } from '../lib/crypto';
+import type { TransactionRecord } from '../types/wallet';
+import { Badge, Button, Card, Modal, NoticeBanner, ScoreRing } from '../components/ui';
+
+const formatUsd = (value: number, hidden: boolean) =>
+  hidden
+    ? '••••••'
+    : `$${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+const formatTime = (iso: string) => {
+  const date = new Date(iso);
+  return date.toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+};
+
+export const DashboardPage: React.FC = () => {
+  const {
+    tokens,
+    transactions,
+    totalBalanceUsd,
+    totalSpendingUsd,
+    totalVaultUsd,
+    activeAlertsCount,
+    walletHealthScore,
+    quantumReadinessScore,
+    settings,
+    updateSettings,
+    setActiveTab,
+    setSecuritySubTab,
+    vaultRecord,
+  } = useWallet();
+
+  const [selectedTx, setSelectedTx] = useState<TransactionRecord | null>(null);
+  const isDecoy = settings.decoyVaultEnabled;
+  const qmsToken = tokens.find((t) => t.symbol === 'QMS');
+  const displayTotalBalanceUsd = isDecoy ? 418.4 : totalBalanceUsd;
+  const displaySpendingUsd = isDecoy ? 168.4 : totalSpendingUsd;
+  const displayVaultUsd = isDecoy ? 250.0 : totalVaultUsd;
+  const qmsTotal = isDecoy ? 125 : (qmsToken?.spending ?? 0) + (qmsToken?.vaulted ?? 0);
+  const vaultPct =
+    displayTotalBalanceUsd > 0 ? Math.round((displayVaultUsd / displayTotalBalanceUsd) * 100) : 0;
+
+  return (
+    <div className="space-y-5 sm:space-y-6 animate-fade-in">
+      {/* Page Greeting Row */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h1 className="font-display text-xl sm:text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+            Portfolio Overview
+          </h1>
+          <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-0.5">
+            {vaultRecord
+              ? `Account ${shortenAddress(vaultRecord.displayAddress, 6, 4)} · Protected custody preview`
+              : 'Your assets. Your control. Your protection.'}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={<ArrowDownLeft className="w-4 h-4" />}
+            onClick={() => setActiveTab('transfer')}
+          >
+            Receive
+          </Button>
+          <Button
+            size="sm"
+            icon={<ArrowUpRight className="w-4 h-4" />}
+            onClick={() => setActiveTab('transfer')}
+          >
+            Send
+          </Button>
+        </div>
+      </div>
+
+      {/* Experimental Decoy Vault Indicator */}
+      {isDecoy && (
+        <NoticeBanner tone="warn" title="Decoy Vault Simulation Active (No Real Funds)">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              Showing experimental decoy placeholder balances only. Real balances and vault locks
+              are unchanged.
+            </span>
+            <button
+              type="button"
+              onClick={() => updateSettings({ decoyVaultEnabled: false })}
+              className="font-semibold underline cursor-pointer shrink-0"
+            >
+              Exit Decoy Preview
+            </button>
+          </div>
+        </NoticeBanner>
+      )}
+
+      {/* Hero Balance + Security Status Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+        {/* Main Balance Card */}
+        <Card padding="lg" className="lg:col-span-8 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-medium uppercase tracking-[0.06em] text-[var(--text-secondary)]">
+                  Total Wallet Balance
+                </span>
+                <Badge tone="demo">Demo</Badge>
+              </div>
+              <button
+                type="button"
+                onClick={() => updateSettings({ hideBalances: !settings.hideBalances })}
+                aria-label={settings.hideBalances ? 'Show balances' : 'Hide balances'}
+                className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)] cursor-pointer transition-colors"
+              >
+                {settings.hideBalances ? (
+                  <Eye className="w-4 h-4" />
+                ) : (
+                  <EyeOff className="w-4 h-4" />
+                )}
+              </button>
+            </div>
+
+            <div className="mt-2 flex flex-wrap items-baseline gap-3">
+              <span className="font-display text-3xl sm:text-[38px] font-bold tracking-[-0.03em] text-[var(--text-primary)] tabular-nums">
+                {formatUsd(displayTotalBalanceUsd, settings.hideBalances)}
+              </span>
+              <span className="text-xs font-medium text-[var(--accent-text)] bg-[var(--accent-soft)] px-2 py-0.5 rounded-full">
+                {qmsTotal.toLocaleString(undefined, { maximumFractionDigits: 2 })} QMS
+              </span>
+            </div>
+
+            {/* Spending vs Protected Vault split */}
+            <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="surface-subtle p-3.5">
+                <div className="flex items-center justify-between text-[11.5px] text-[var(--text-secondary)]">
+                  <span>Spending Balance</span>
+                  <span className="tabular-nums">{100 - vaultPct}%</span>
+                </div>
+                <div className="mt-1 font-display text-lg font-bold text-[var(--text-primary)] tabular-nums">
+                  {formatUsd(displaySpendingUsd, settings.hideBalances)}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('vault')}
+                className="surface-subtle p-3.5 text-left hover:border-[#16A878]/40 transition-colors cursor-pointer"
+              >
+                <div className="flex items-center justify-between text-[11.5px] text-[var(--accent-text)]">
+                  <span className="inline-flex items-center gap-1.5 font-medium">
+                    <Lock className="w-3.5 h-3.5" /> Protected Vault
+                  </span>
+                  <span className="tabular-nums font-semibold">{vaultPct}%</span>
+                </div>
+                <div className="mt-1 font-display text-lg font-bold text-[var(--text-primary)] tabular-nums">
+                  {formatUsd(displayVaultUsd, settings.hideBalances)}
+                </div>
+              </button>
+            </div>
+
+            {/* Allocation hairline bar */}
+            <div className="mt-3 h-2 rounded-full bg-[var(--bg-surface-subtle)] overflow-hidden flex">
+              <div
+                className="h-full bg-[#16A878] transition-all duration-300"
+                style={{ width: `${vaultPct}%` }}
+                title="Protected Vault share"
+              />
+              <div
+                className="h-full bg-[#89958E]/45 transition-all duration-300"
+                style={{ width: `${100 - vaultPct}%` }}
+                title="Spending Balance share"
+              />
+            </div>
+          </div>
+
+          {/* Calm Trend Chart */}
+          <div className="mt-5 pt-4 border-t border-[var(--border-subtle)]">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[11.5px] font-medium text-[var(--text-secondary)]">
+                30-Day Allocation Snapshot (Demo Data)
+              </span>
+              <div className="flex items-center gap-3 text-[11px] text-[var(--text-muted)]">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[#16A878]" /> Total
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[#B8F3D8]" /> Protected
+                </span>
+              </div>
+            </div>
+            <div className="h-[132px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart
+                  data={BALANCE_HISTORY_DATA}
+                  margin={{ top: 6, right: 6, left: -18, bottom: 0 }}
+                >
+                  <defs>
+                    <linearGradient id="totalGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#16A878" stopOpacity={0.22} />
+                      <stop offset="95%" stopColor="#16A878" stopOpacity={0.01} />
+                    </linearGradient>
+                  </defs>
+                  <XAxis
+                    dataKey="day"
+                    tick={{ fill: '#89958E', fontSize: 10 }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tick={{ fill: '#89958E', fontSize: 10 }}
+                    axisLine={false}
+                    tickLine={false}
+                    tickFormatter={(v) => `$${Math.round(v / 1000)}k`}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: settings.theme === 'dark' ? '#182F28' : '#FFFFFF',
+                      borderColor: settings.theme === 'dark' ? '#244037' : '#DCE3DF',
+                      borderRadius: '10px',
+                      fontSize: '12px',
+                    }}
+                    formatter={(val: number, name: string) => [
+                      settings.hideBalances ? '••••' : `$${val.toLocaleString()}`,
+                      name === 'total' ? 'Total Balance' : 'Protected Vault',
+                    ]}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="total"
+                    stroke="#16A878"
+                    strokeWidth={2}
+                    fill="url(#totalGrad)"
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="protected"
+                    stroke="#B8F3D8"
+                    strokeWidth={1.5}
+                    strokeDasharray="4 3"
+                    fill="none"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        </Card>
+
+        {/* Security Status Card */}
+        <Card padding="lg" className="lg:col-span-4 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <span className="text-xs font-medium uppercase tracking-[0.06em] text-[var(--text-secondary)]">
+                Security Posture
+              </span>
+              <Badge tone={settings.emergencyFrozen ? 'danger' : activeAlertsCount > 0 ? 'warn' : 'mint'}>
+                {settings.emergencyFrozen
+                  ? 'Frozen'
+                  : activeAlertsCount > 0
+                  ? `${activeAlertsCount} Alert${activeAlertsCount > 1 ? 's' : ''}`
+                  : 'Monitored'}
+              </Badge>
+            </div>
+
+            <div className="flex items-center gap-4">
+              <ScoreRing score={walletHealthScore} size={82} strokeWidth={7} label="Health" />
+              <div className="min-w-0">
+                <div className="font-display text-base font-bold text-[var(--text-primary)]">
+                  {walletHealthScore >= 75
+                    ? 'Strong Foundation'
+                    : walletHealthScore >= 50
+                    ? 'Review Recommended'
+                    : 'Action Needed'}
+                </div>
+                <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
+                  Composite score reflects active backups, vault split, approvals, and simulated
+                  alerts.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5 space-y-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setSecuritySubTab('guardian');
+                  setActiveTab('security');
+                }}
+                className="w-full surface-subtle p-3 flex items-center justify-between gap-3 hover:border-[var(--border-strong)] transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-2.5 text-xs font-medium text-[var(--text-primary)]">
+                  <ShieldAlert className="w-4 h-4 text-[#d99b26]" />
+                  QMS Guardian (Demo)
+                </span>
+                <span className="inline-flex items-center gap-1 text-xs text-[var(--text-secondary)]">
+                  {activeAlertsCount} active <ChevronRight className="w-3.5 h-3.5" />
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('vault')}
+                className="w-full surface-subtle p-3 flex items-center justify-between gap-3 hover:border-[var(--border-strong)] transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-2.5 text-xs font-medium text-[var(--text-primary)]">
+                  <Vault className="w-4 h-4 text-[#16A878]" />
+                  Protected Vault
+                </span>
+                <span className="inline-flex items-center gap-1 text-xs text-[var(--accent-text)]">
+                  {vaultPct}% locked <ChevronRight className="w-3.5 h-3.5" />
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSecuritySubTab('quantum');
+                  setActiveTab('security');
+                }}
+                className="w-full surface-subtle p-3 flex items-center justify-between gap-3 hover:border-[var(--border-strong)] transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-2.5 text-xs font-medium text-[var(--text-primary)]">
+                  <Sparkles className="w-4 h-4 text-[#B8F3D8]" />
+                  Quantum Readiness
+                </span>
+                <span className="inline-flex items-center gap-1 text-xs text-[var(--text-secondary)] tabular-nums">
+                  {quantumReadinessScore}/100 <ChevronRight className="w-3.5 h-3.5" />
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-5 pt-4 border-t border-[var(--border-subtle)] grid grid-cols-2 gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setActiveTab('explore')}
+              icon={<ShieldCheck className="w-3.5 h-3.5" />}
+            >
+              Approvals
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setSecuritySubTab('controls');
+                setActiveTab('security');
+              }}
+              icon={<Shield className="w-3.5 h-3.5" />}
+            >
+              Safe Mode
+            </Button>
+          </div>
+        </Card>
+      </div>
+
+      {/* Supported Tokens + Recent Transactions */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+        {/* Token Balances */}
+        <Card padding="none" className="lg:col-span-7 overflow-hidden">
+          <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border-subtle)]">
+            <div>
+              <h2 className="font-display text-[15px] font-bold text-[var(--text-primary)]">
+                Asset Balances
+              </h2>
+              <p className="text-[11.5px] text-[var(--text-secondary)]">
+                Spending vs. Protected Vault allocation (Demo)
+              </p>
+            </div>
+            <button
+              onClick={() => setActiveTab('vault')}
+              className="text-xs font-medium text-[#16A878] hover:underline cursor-pointer"
+            >
+              Move to Vault →
+            </button>
+          </div>
+          <div className="divide-y divide-[var(--border-subtle)]">
+            {isDecoy ? (
+              [
+                { symbol: 'QMS', name: 'QMS Network Token (Decoy)', qty: 125, usd: 230, color: '#16A878', isNative: true },
+                { symbol: 'USDC', name: 'USD Coin (Decoy)', qty: 188.4, usd: 188.4, color: '#2775CA', isNative: false },
+              ].map((d) => (
+                <div key={d.symbol} className="px-5 py-3.5 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className="w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0"
+                      style={{ backgroundColor: d.color }}
+                    >
+                      {d.symbol.slice(0, 1)}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-sm font-semibold text-[var(--text-primary)]">{d.symbol}</span>
+                        <Badge tone="demo" className="py-0 text-[10px]">Decoy</Badge>
+                      </div>
+                      <div className="text-[11.5px] text-[var(--text-secondary)] truncate">{d.name}</div>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="text-sm font-semibold text-[var(--text-primary)] tabular-nums">
+                      {settings.hideBalances ? '••••' : `${d.qty.toLocaleString()} ${d.symbol}`}
+                    </div>
+                    <div className="text-[11.5px] text-[var(--text-secondary)] tabular-nums">
+                      {formatUsd(d.usd, settings.hideBalances)}
+                    </div>
+                  </div>
+                </div>
+              ))
+            ) : (
+              tokens.map((token) => {
+                const totalQty = token.spending + token.vaulted;
+                const totalUsd = totalQty * token.priceUsd;
+                return (
+                  <div
+                    key={token.symbol}
+                    className="px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-[var(--bg-surface-subtle)]/60 transition-colors"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className="w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0"
+                        style={{ backgroundColor: token.accentColor }}
+                      >
+                        {token.symbol.slice(0, 1)}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-sm font-semibold text-[var(--text-primary)]">
+                            {token.symbol}
+                          </span>
+                          {token.isNativeQms && (
+                            <Badge tone="emerald" className="py-0 text-[10px]">
+                              Native
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="text-[11.5px] text-[var(--text-secondary)] truncate">
+                          {token.name} ·{' '}
+                          <span className="tabular-nums">
+                            {settings.hideBalances
+                              ? '••'
+                              : `${token.vaulted.toLocaleString()} vaulted`}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="text-sm font-semibold text-[var(--text-primary)] tabular-nums">
+                        {settings.hideBalances
+                          ? '••••'
+                          : `${totalQty.toLocaleString(undefined, {
+                              maximumFractionDigits: token.decimals,
+                            })} ${token.symbol}`}
+                      </div>
+                      <div className="text-[11.5px] text-[var(--text-secondary)] tabular-nums">
+                        {formatUsd(totalUsd, settings.hideBalances)}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </Card>
+
+        {/* Recent Transactions */}
+        <Card padding="none" className="lg:col-span-5 overflow-hidden">
+          <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border-subtle)]">
+            <div>
+              <h2 className="font-display text-[15px] font-bold text-[var(--text-primary)]">
+                Recent Activity
+              </h2>
+              <p className="text-[11.5px] text-[var(--text-secondary)]">
+                Click any item for risk & receipt details
+              </p>
+            </div>
+            <Badge tone="demo">Sample</Badge>
+          </div>
+          <div className="divide-y divide-[var(--border-subtle)]">
+            {transactions.slice(0, 5).map((tx) => {
+              const incoming = tx.type === 'receive' || tx.type === 'vault_release';
+              const labelMap: Record<TransactionRecord['type'], string> = {
+                send: `Sent ${tx.tokenSymbol}`,
+                receive: `Received ${tx.tokenSymbol}`,
+                vault_lock: `Vault Lock`,
+                vault_release: `Vault Release`,
+                approve: `Token Approval`,
+                revoke: `Revoked Approval`,
+              };
+              return (
+                <button
+                  key={tx.id}
+                  type="button"
+                  onClick={() => setSelectedTx(tx)}
+                  className="w-full px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[var(--bg-surface-subtle)]/70 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className={`w-8 h-8 rounded-[10px] border flex items-center justify-center shrink-0 ${
+                        tx.riskLevel === 'high'
+                          ? 'bg-[var(--danger-bg)] border-[var(--danger-border)] text-[var(--danger-text)]'
+                          : incoming
+                          ? 'bg-[var(--accent-soft)] border-[#16A878]/25 text-[#16A878]'
+                          : 'bg-[var(--bg-surface-subtle)] border-[var(--border-subtle)] text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      {tx.type === 'vault_lock' ? (
+                        <Lock className="w-3.5 h-3.5" />
+                      ) : incoming ? (
+                        <ArrowDownLeft className="w-3.5 h-3.5" />
+                      ) : (
+                        <ArrowUpRight className="w-3.5 h-3.5" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[13px] font-semibold text-[var(--text-primary)] truncate">
+                        {labelMap[tx.type]}
+                      </div>
+                      <div className="text-[11px] text-[var(--text-secondary)] truncate">
+                        {tx.counterpartyLabel ?? shortenAddress(tx.counterparty)} ·{' '}
+                        {formatTime(tx.timestamp)}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    {tx.amount > 0 ? (
+                      <div
+                        className={`text-[13px] font-semibold tabular-nums ${
+                          incoming ? 'text-[#16A878]' : 'text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {settings.hideBalances
+                          ? '••••'
+                          : `${incoming ? '+' : '-'}${tx.amount.toLocaleString()} ${tx.tokenSymbol}`}
+                      </div>
+                    ) : (
+                      <Badge tone={tx.riskLevel === 'high' ? 'danger' : 'mint'}>
+                        {tx.riskLevel === 'high' ? 'High Risk' : 'Permission'}
+                      </Badge>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </Card>
+      </div>
+
+      {/* Transaction Detail Modal */}
+      <Modal
+        open={Boolean(selectedTx)}
+        onClose={() => setSelectedTx(null)}
+        title="Transaction Details"
+        subtitle="Simulated preview record — not broadcast to live mainnet."
+      >
+        {selectedTx && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <Badge
+                tone={
+                  selectedTx.riskLevel === 'high'
+                    ? 'danger'
+                    : selectedTx.riskLevel === 'caution'
+                    ? 'warn'
+                    : 'mint'
+                }
+              >
+                {selectedTx.riskLevel === 'high'
+                  ? 'High Risk Flag'
+                  : selectedTx.riskLevel === 'caution'
+                  ? 'Caution'
+                  : 'Low Risk'}
+              </Badge>
+              <Badge tone="demo">Demo Record</Badge>
+            </div>
+            <div className="surface-subtle p-4 space-y-2.5 text-xs">
+              <div className="flex justify-between gap-2">
+                <span className="text-[var(--text-secondary)]">Counterparty</span>
+                <span className="font-mono-num text-[var(--text-primary)] text-right break-all">
+                  {selectedTx.counterpartyLabel ?? shortenAddress(selectedTx.counterparty, 10, 8)}
+                </span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-[var(--text-secondary)]">Simulated Amount</span>
+                <span className="font-semibold text-[var(--text-primary)] tabular-nums">
+                  {selectedTx.amount > 0
+                    ? `${selectedTx.amount} ${selectedTx.tokenSymbol}`
+                    : 'Permission update'}
+                </span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-[var(--text-secondary)]">Estimated Fee</span>
+                <span className="font-mono-num text-[var(--text-primary)]">
+                  {selectedTx.networkFeeQms} QMS
+                </span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-[var(--text-secondary)]">Timestamp</span>
+                <span className="text-[var(--text-primary)]">
+                  {formatTime(selectedTx.timestamp)}
+                </span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-[var(--text-secondary)]">Preview Hash</span>
+                <span className="font-mono-num text-[var(--text-muted)]">
+                  {shortenAddress(selectedTx.txHash, 10, 8)}
+                </span>
+              </div>
+            </div>
+            {selectedTx.note && (
+              <NoticeBanner tone={selectedTx.riskLevel === 'high' ? 'danger' : 'info'}>
+                {selectedTx.note}
+              </NoticeBanner>
+            )}
+            <Button fullWidth variant="secondary" onClick={() => setSelectedTx(null)}>
+              Close
+            </Button>
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+};
