@@ -441,7 +441,7 @@ export const Onboarding: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setStep('welcome')}
-                  className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] mb-4 cursor-pointer"
+                  className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] mb-4 cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" /> Back
                 </button>
@@ -659,7 +659,7 @@ export const Onboarding: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setStep('create_phrase')}
-                  className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] mb-4 cursor-pointer"
+                  className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] mb-4 cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" /> Back
                 </button>
@@ -700,7 +700,7 @@ export const Onboarding: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setStep('welcome')}
-                  className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] mb-4 cursor-pointer"
+                  className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] mb-4 cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" /> Back
                 </button>
@@ -745,7 +745,7 @@ export const Onboarding: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setStep('welcome')}
-                  className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] mb-4 cursor-pointer"
+                  className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] mb-4 cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" /> Back to options
                 </button>
