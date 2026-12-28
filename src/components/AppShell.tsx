@@ -36,6 +36,9 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const {
     activeTab,
     setActiveTab,
+    networkMode,
+    setNetworkMode,
+    liveQms,
     settings,
     updateSettings,
     toggleTheme,
@@ -115,7 +118,15 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             </div>
             <div className="mt-2 flex items-center justify-between text-[11px] text-[var(--text-muted)]">
               <span>{settings.safeMode ? 'Safe Mode ON' : 'Standard Mode'}</span>
-              <span>{settings.emergencyFrozen ? 'FROZEN' : 'Preview RPC'}</span>
+              <span>
+                {settings.emergencyFrozen
+                  ? 'FROZEN'
+                  : networkMode === 'testnet'
+                  ? liveQms.connected
+                    ? 'QMS #19480'
+                    : 'RPC Offline'
+                  : 'Demo Mode'}
+              </span>
             </div>
           </button>
 
@@ -145,14 +156,38 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             </div>
             <div className="hidden lg:flex items-center gap-2">
               <span className="text-xs font-medium text-[var(--text-secondary)]">
-                Network:
+                Mode:
               </span>
-              <Badge
-                tone="demo"
-                icon={<span className="w-1.5 h-1.5 rounded-full bg-[#d99b26]" />}
+              <button
+                type="button"
+                onClick={() => setNetworkMode(networkMode === 'testnet' ? 'demo' : 'testnet')}
+                title="Switch between live QMS Testnet (19480) and Demo UI Preview"
+                className="cursor-pointer"
               >
-                QMS Preview · Demo Data
-              </Badge>
+                {networkMode === 'testnet' ? (
+                  <Badge
+                    tone={liveQms.connected ? 'mint' : 'warn'}
+                    icon={
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          liveQms.connected ? 'bg-[#16A878]' : 'bg-[#d99b26]'
+                        }`}
+                      />
+                    }
+                  >
+                    {liveQms.connected
+                      ? `QMS Testnet · #${liveQms.blockNumber?.toLocaleString()}`
+                      : 'QMS Testnet (Connecting...)'}
+                  </Badge>
+                ) : (
+                  <Badge
+                    tone="demo"
+                    icon={<span className="w-1.5 h-1.5 rounded-full bg-[#d99b26]" />}
+                  >
+                    Demo Preview Data
+                  </Badge>
+                )}
+              </button>
               {settings.emergencyFrozen && (
                 <Badge tone="danger" icon={<ShieldAlert className="w-3 h-3" />}>
                   Emergency Freeze Active
@@ -165,12 +200,18 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <Badge
-              tone="demo"
-              className="lg:hidden text-[10px]"
+            <button
+              type="button"
+              onClick={() => setNetworkMode(networkMode === 'testnet' ? 'demo' : 'testnet')}
+              className="lg:hidden cursor-pointer"
             >
-              Demo Mode
-            </Badge>
+              <Badge
+                tone={networkMode === 'testnet' && liveQms.connected ? 'mint' : 'demo'}
+                className="text-[10px]"
+              >
+                {networkMode === 'testnet' ? 'QMS Testnet' : 'Demo'}
+              </Badge>
+            </button>
             <button
               onClick={toggleTheme}
               aria-label="Toggle dark or light mode"
@@ -199,8 +240,18 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               <div className="flex items-start sm:items-center gap-2 min-w-0">
                 <Info className="w-3.5 h-3.5 shrink-0 text-[#16A878] mt-0.5 sm:mt-0" />
                 <span className="leading-snug">
-                  <strong>Transparent Preview:</strong> Balances, transactions, and Guardian alerts
-                  are clearly labeled demo data until verified QMS RPC endpoints are connected.
+                  {networkMode === 'testnet' ? (
+                    <>
+                      <strong>Live QMS Testnet (Chain ID 19480):</strong> Native QMS balance, block
+                      height, gas & sends connect directly to <code>rpc.testnet.qms.finance</code>.
+                      Vault time-locks & Guardian alerts remain simulated pending smart contracts.
+                    </>
+                  ) : (
+                    <>
+                      <strong>Demo Preview Mode:</strong> Showing sample balances & telemetry.
+                      Click the badge above to switch back to live <strong>QMS Testnet</strong>.
+                    </>
+                  )}
                 </span>
               </div>
               <button

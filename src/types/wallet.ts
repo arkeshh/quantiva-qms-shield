@@ -1,5 +1,7 @@
 export type NavTab = 'home' | 'vault' | 'transfer' | 'explore' | 'security';
 
+export type NetworkMode = 'testnet' | 'demo';
+
 export type SecuritySubTab =
   | 'guardian'
   | 'quantum'

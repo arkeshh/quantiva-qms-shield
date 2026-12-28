@@ -6,12 +6,16 @@ import {
   ArrowUpRight,
   CheckCircle2,
   Copy,
+  Droplets,
+  ExternalLink,
   FileSearch,
+  Lock,
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
 import { useWallet } from '../context/WalletContext';
 import { isValidAddressFormat, shortenAddress } from '../lib/crypto';
+import { addressExplorerUrl, QMS_NETWORK_CONFIG } from '../lib/network';
 import type { TransactionSimulation } from '../types/wallet';
 import {
   Badge,
@@ -41,12 +45,15 @@ const AddressQRCode: React.FC<{ address: string }> = ({ address }) => (
 
 export const TransferPage: React.FC = () => {
   const {
+    networkMode,
+    liveQms,
     tokens,
     trustedAddresses,
     vaultRecord,
     settings,
     simulateTransaction,
     executeSend,
+    sendRealQmsTransfer,
     notify,
   } = useWallet();
 
@@ -61,6 +68,12 @@ export const TransferPage: React.FC = () => {
   const [simulating, setSimulating] = useState(false);
   const [simulation, setSimulation] = useState<TransactionSimulation | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [signPasscode, setSignPasscode] = useState('');
+  const [signError, setSignError] = useState('');
+  const [broadcasting, setBroadcasting] = useState(false);
+  const [lastLiveTx, setLastLiveTx] = useState<{ txHash: string; explorerUrl: string } | null>(null);
+
+  const isLiveQmsSend = networkMode === 'testnet' && txKind === 'send' && tokenSymbol === 'QMS';
 
   const selectedToken = tokens.find((t) => t.symbol === tokenSymbol) ?? tokens[0];
   const receiveAddress =
@@ -78,11 +91,16 @@ export const TransferPage: React.FC = () => {
         setError('Enter a valid positive amount.');
         return;
       }
-      if (txKind === 'send' && numeric > selectedToken.spending) {
-        setError(
-          `Insufficient spending balance (${selectedToken.spending} ${selectedToken.symbol} available). Vaulted funds must be released first.`
-        );
-        return;
+      if (txKind === 'send') {
+        const available = isLiveQmsSend ? liveQms.balanceQms : selectedToken.spending;
+        if (numeric > available) {
+          setError(
+            isLiveQmsSend
+              ? `Insufficient live QMS Testnet balance (${liveQms.balanceQms.toFixed(6)} QMS available). Claim free test tokens from the official faucet first.`
+              : `Insufficient spending balance (${selectedToken.spending} ${selectedToken.symbol} available). Vaulted funds must be released first.`
+          );
+          return;
+        }
       }
     }
 
@@ -102,7 +120,7 @@ export const TransferPage: React.FC = () => {
     }, 380);
   };
 
-  const handleConfirmTx = () => {
+  const handleConfirmTx = async () => {
     if (!simulation) return;
     if (settings.emergencyFrozen) {
       notify('Blocked: Emergency Freeze is active.', 'danger');
@@ -112,6 +130,37 @@ export const TransferPage: React.FC = () => {
     const isTrusted = trustedAddresses.some((a) => a.address.toLowerCase() === cleanAddr);
     if (settings.safeMode && !isTrusted) {
       notify('Blocked by Safe Mode: recipient is not in Trusted Addresses.', 'danger');
+      return;
+    }
+    if (isLiveQmsSend) {
+      if (!signPasscode) {
+        setSignError('Enter your vault passcode to sign on QMS Testnet.');
+        return;
+      }
+      setSignError('');
+      setBroadcasting(true);
+      try {
+        const res = await sendRealQmsTransfer({
+          to: recipient.trim(),
+          amountQms: Number(amount),
+          passcode: signPasscode,
+          note: note.trim() || undefined,
+        });
+        setLastLiveTx({ txHash: res.txHash, explorerUrl: res.explorerUrl });
+        setSignPasscode('');
+        setReviewOpen(false);
+        setAmount('');
+        setNote('');
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Transaction failed.';
+        setSignError(
+          msg.toLowerCase().includes('operationerror')
+            ? 'Incorrect vault passcode.'
+            : msg
+        );
+      } finally {
+        setBroadcasting(false);
+      }
       return;
     }
     if (txKind === 'send') {
@@ -143,9 +192,31 @@ export const TransferPage: React.FC = () => {
     <div className="space-y-5 sm:space-y-6 animate-fade-in">
       <SectionHeader
         title="Transfer & Transaction Intelligence"
-        description="Simulate every transfer or token approval before signing. Inspect risk labels, gas estimates, contract interactions, and warnings."
-        badge={<Badge tone="demo">Local Pre-Sign Simulation</Badge>}
+        description="Simulate every transfer or token approval before signing. Inspect risk labels, gas estimates, contract interactions, and broadcast real QMS Testnet transfers."
+        badge={
+          <Badge tone={isLiveQmsSend && liveQms.connected ? 'mint' : 'demo'}>
+            {isLiveQmsSend && liveQms.connected
+              ? 'Live QMS Testnet (#19480)'
+              : 'Local Pre-Sign Simulation'}
+          </Badge>
+        }
       />
+
+      {lastLiveTx && (
+        <NoticeBanner tone="emerald" title="Live QMS Testnet Transaction Confirmed">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono-num">{shortenAddress(lastLiveTx.txHash, 10, 8)}</span>
+            <a
+              href={lastLiveTx.explorerUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 font-semibold underline"
+            >
+              View on QMSScan <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
+        </NoticeBanner>
+      )}
 
       {/* Mode Switch */}
       <div className="inline-flex p-1 rounded-[12px] bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)]">
@@ -217,7 +288,11 @@ export const TransferPage: React.FC = () => {
                   >
                     {tokens.map((t) => (
                       <option key={t.symbol} value={t.symbol}>
-                        {t.symbol} ({t.spending} avail)
+                        {t.symbol} (
+                        {networkMode === 'testnet' && t.symbol === 'QMS'
+                          ? `${liveQms.balanceQms.toFixed(4)} live`
+                          : `${t.spending} demo avail`}
+                        )
                       </option>
                     ))}
                   </select>
@@ -388,14 +463,15 @@ export const TransferPage: React.FC = () => {
         </div>
       ) : (
         <Card padding="lg" className="max-w-lg mx-auto text-center">
-          <Badge tone="demo" className="mx-auto">
-            Preview Address · Do Not Send Real Funds Yet
+          <Badge tone="mint" className="mx-auto">
+            QMS Testnet (Chain ID 19480) · EVM Address
           </Badge>
           <h2 className="font-display text-xl font-bold text-[var(--text-primary)] mt-3">
-            Receive Assets
+            Receive Official Test QMS
           </h2>
           <p className="text-xs text-[var(--text-secondary)] mt-1">
-            Share this preview address to test incoming workflows.
+            Standard BIP-44 EVM address derived from your encrypted recovery phrase. Matches
+            MetaMask 1:1.
           </p>
 
           <div className="my-5 flex justify-center">
@@ -412,12 +488,32 @@ export const TransferPage: React.FC = () => {
             icon={<Copy className="w-4 h-4" />}
             onClick={handleCopyAddress}
           >
-            Copy Preview Address
+            Copy QMS Testnet Address
           </Button>
 
-          <NoticeBanner tone="warn" className="mt-4 text-left">
-            Official QMS RPC and chain ID are not yet connected. Only use this derived preview
-            address for interface testing, never for real mainnet deposits.
+          <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <a
+              href={QMS_NETWORK_CONFIG.faucetUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="h-10 px-4 rounded-[12px] text-xs font-semibold inline-flex items-center justify-center gap-1.5 bg-[var(--accent-soft)] text-[var(--accent-text)] border border-[#16A878]/30 hover:opacity-90 transition-opacity"
+            >
+              <Droplets className="w-3.5 h-3.5" /> Official Testnet Faucet
+            </a>
+            <a
+              href={addressExplorerUrl(receiveAddress)}
+              target="_blank"
+              rel="noreferrer"
+              className="h-10 px-4 rounded-[12px] text-xs font-semibold inline-flex items-center justify-center gap-1.5 border border-[var(--border-strong)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)] transition-colors"
+            >
+              <ExternalLink className="w-3.5 h-3.5" /> View on QMSScan
+            </a>
+          </div>
+
+          <NoticeBanner tone="info" className="mt-4 text-left">
+            Testnet QMS tokens carry <strong>no real-world value</strong>. Paste this address into{' '}
+            <code>faucet.testnet.qms.finance</code> to claim official test tokens, then press{' '}
+            <strong>Refresh</strong> on Home.
           </NoticeBanner>
         </Card>
       )}
@@ -543,17 +639,44 @@ export const TransferPage: React.FC = () => {
 
             <NoticeBanner tone="info">{simulation.limitationsNote}</NoticeBanner>
 
+            {isLiveQmsSend && (
+              <div className="surface-subtle p-3.5 space-y-2 border-[#16A878]/30">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-text)]">
+                  <Lock className="w-3.5 h-3.5" /> Live QMS Testnet Signing (Chain ID 19480)
+                </div>
+                <Input
+                  type="password"
+                  placeholder="Enter vault passcode to sign & broadcast"
+                  value={signPasscode}
+                  onChange={(e) => {
+                    setSignPasscode(e.target.value);
+                    setSignError('');
+                  }}
+                  error={signError}
+                />
+              </div>
+            )}
+
             <div className="flex gap-2.5">
-              <Button variant="secondary" onClick={() => setReviewOpen(false)}>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setReviewOpen(false);
+                  setSignError('');
+                }}
+              >
                 Cancel
               </Button>
               <Button
                 fullWidth
+                loading={broadcasting}
                 variant={simulation.riskLevel === 'high' ? 'danger' : 'primary'}
                 onClick={handleConfirmTx}
               >
                 {txKind === 'approve'
                   ? 'Acknowledge Demo Review'
+                  : isLiveQmsSend
+                  ? 'Sign & Send on QMS Testnet'
                   : simulation.riskLevel === 'high'
                   ? 'Proceed Anyway (Demo)'
                   : 'Confirm Demo Transfer'}

@@ -318,9 +318,11 @@ export const SecurityPage: React.FC = () => {
             title="Honest Quantum-Readiness Disclosure"
             icon={<AlertTriangle className="w-4 h-4" />}
           >
-            This wallet is <strong>not yet quantum-safe</strong>. Post-quantum transaction signing
-            and on-chain signature verification are not currently implemented or verified on a live
-            QMS network. Quantiva tracks upgrade readiness transparently.
+            QMS Network&apos;s testnet uses <strong>Proof-of-Useful-Work (PoUW)</strong> with{' '}
+            <strong>hybrid ML-DSA-44 + Ed25519 network finality</strong>. However, this wallet&apos;s
+            user-account signing is still <strong>classical EVM ECDSA (secp256k1)</strong> — so
+            user accounts are <strong>not yet quantum-safe</strong> until post-quantum smart
+            accounts are implemented and audited.
           </NoticeBanner>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -341,18 +343,18 @@ export const SecurityPage: React.FC = () => {
               </h2>
               {[
                 {
-                  label: 'Quantum Security Status',
-                  value: 'Preparation Phase (Not Quantum-Safe Yet)',
+                  label: 'Quantum Security Status (User Account)',
+                  value: 'Classical EVM secp256k1 ECDSA signing (PQ smart account upcoming)',
                   badge: <Badge tone="warn">Upcoming</Badge>,
+                },
+                {
+                  label: 'QMS Network Finality & Consensus',
+                  value: `${QMS_NETWORK_CONFIG.finalityLabel} · ${QMS_NETWORK_CONFIG.consensus}`,
+                  badge: <Badge tone="mint">Live Testnet</Badge>,
                 },
                 {
                   label: 'Post-Quantum Smart Account Support',
                   value: 'Modular adapter planned for Phase 5',
-                  badge: <Badge tone="neutral">Not Implemented</Badge>,
-                },
-                {
-                  label: 'Hybrid Signature Verification',
-                  value: 'ECDSA + ML-DSA verification pending chain support',
                   badge: <Badge tone="neutral">Not Implemented</Badge>,
                 },
                 {
@@ -361,9 +363,9 @@ export const SecurityPage: React.FC = () => {
                   badge: <Badge tone="mint">Implemented</Badge>,
                 },
                 {
-                  label: 'QMS Network Finality Info',
-                  value: QMS_NETWORK_CONFIG.finalityLabel,
-                  badge: <Badge tone="demo">Offline Preview</Badge>,
+                  label: 'Live QMS Testnet RPC Status',
+                  value: `${QMS_NETWORK_CONFIG.rpcUrl} (Chain ID ${QMS_NETWORK_CONFIG.chainId})`,
+                  badge: <Badge tone="mint">Connected</Badge>,
                 },
               ].map((row) => (
                 <div

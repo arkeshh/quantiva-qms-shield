@@ -3,9 +3,12 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   ChevronRight,
+  Droplets,
+  ExternalLink,
   Eye,
   EyeOff,
   Lock,
+  RefreshCw,
   Shield,
   ShieldAlert,
   ShieldCheck,
@@ -23,6 +26,7 @@ import {
 import { useWallet } from '../context/WalletContext';
 import { BALANCE_HISTORY_DATA } from '../data/demoData';
 import { shortenAddress } from '../lib/crypto';
+import { addressExplorerUrl, QMS_NETWORK_CONFIG, txExplorerUrl } from '../lib/network';
 import type { TransactionRecord } from '../types/wallet';
 import { Badge, Button, Card, Modal, NoticeBanner, ScoreRing } from '../components/ui';
 
@@ -43,6 +47,11 @@ const formatTime = (iso: string) => {
 
 export const DashboardPage: React.FC = () => {
   const {
+    networkMode,
+    setNetworkMode,
+    liveQms,
+    isRefreshingLive,
+    refreshLiveQms,
     tokens,
     transactions,
     totalBalanceUsd,
@@ -118,6 +127,90 @@ export const DashboardPage: React.FC = () => {
             </button>
           </div>
         </NoticeBanner>
+      )}
+
+      {/* Live QMS Testnet RPC Panel */}
+      {networkMode === 'testnet' && !isDecoy && (
+        <Card padding="lg" className="border-[#16A878]/35">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge
+                  tone={liveQms.connected ? 'mint' : 'warn'}
+                  icon={
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        liveQms.connected ? 'bg-[#16A878]' : 'bg-[#d99b26]'
+                      }`}
+                    />
+                  }
+                >
+                  {liveQms.connected ? 'Live QMS Testnet · Chain ID 19480' : 'Connecting to RPC...'}
+                </Badge>
+                <Badge tone="neutral">{QMS_NETWORK_CONFIG.consensus}</Badge>
+              </div>
+              <div className="mt-2.5 flex flex-wrap items-baseline gap-3">
+                <span className="font-display text-3xl sm:text-[36px] font-bold tracking-[-0.03em] text-[var(--text-primary)] tabular-nums">
+                  {settings.hideBalances
+                    ? '••••••'
+                    : `${liveQms.balanceQms.toLocaleString(undefined, {
+                        maximumFractionDigits: 6,
+                      })} QMS`}
+                </span>
+                <span className="text-xs text-[var(--text-secondary)]">
+                  Official Testnet Native Balance
+                </span>
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-[var(--text-secondary)] font-mono-num">
+                <span>
+                  Block: {liveQms.blockNumber ? `#${liveQms.blockNumber.toLocaleString()}` : '—'}
+                </span>
+                <span>Gas: {liveQms.gasPriceGwei ? `${liveQms.gasPriceGwei} Gwei` : '—'}</span>
+                <span>Tx Count: {liveQms.txCount}</span>
+                {liveQms.latencyMs !== null && <span>{liveQms.latencyMs}ms</span>}
+              </div>
+              {liveQms.error && (
+                <p className="mt-1.5 text-xs text-[var(--danger-text)]">{liveQms.error}</p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Button
+                size="sm"
+                variant="secondary"
+                icon={<RefreshCw className={`w-3.5 h-3.5 ${isRefreshingLive ? 'animate-spin' : ''}`} />}
+                onClick={() => refreshLiveQms()}
+              >
+                Refresh
+              </Button>
+              <a
+                href={QMS_NETWORK_CONFIG.faucetUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[10px] text-xs font-medium bg-[#16A878] hover:bg-[#139368] text-white transition-colors"
+              >
+                <Droplets className="w-3.5 h-3.5" /> Get Test QMS
+              </a>
+              {vaultRecord && (
+                <a
+                  href={addressExplorerUrl(vaultRecord.displayAddress)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[10px] text-xs font-medium border border-[var(--border-strong)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)] transition-colors"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" /> QMSScan
+                </a>
+              )}
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setNetworkMode('demo')}
+              >
+                Demo View
+              </Button>
+            </div>
+          </div>
+        </Card>
       )}
 
       {/* Hero Balance + Security Status Grid */}
@@ -624,10 +717,24 @@ export const DashboardPage: React.FC = () => {
                 </span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-[var(--text-secondary)]">Preview Hash</span>
-                <span className="font-mono-num text-[var(--text-muted)]">
-                  {shortenAddress(selectedTx.txHash, 10, 8)}
+                <span className="text-[var(--text-secondary)]">
+                  {selectedTx.isDemo ? 'Preview Hash' : 'On-Chain Tx Hash'}
                 </span>
+                {selectedTx.isDemo ? (
+                  <span className="font-mono-num text-[var(--text-muted)]">
+                    {shortenAddress(selectedTx.txHash, 10, 8)}
+                  </span>
+                ) : (
+                  <a
+                    href={txExplorerUrl(selectedTx.txHash)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 font-mono-num text-[#16A878] hover:underline"
+                  >
+                    {shortenAddress(selectedTx.txHash, 10, 8)}
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
               </div>
             </div>
             {selectedTx.note && (

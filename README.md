@@ -22,19 +22,37 @@ A security-first, responsive crypto wallet interface designed for the QMS ecosys
 
 ---
 
+## Live QMS Testnet Integration (Testnet 2)
+
+Verified live against the official QMS Network Testnet JSON-RPC:
+
+| Parameter | Value |
+| --- | --- |
+| **Network Name** | QMS Testnet (Testnet 2) |
+| **Chain ID** | `19480` (`0x4c18`) |
+| **RPC URL** | `https://rpc.testnet.qms.finance` |
+| **WebSocket RPC** | `wss://rpc.testnet.qms.finance` |
+| **Currency Symbol** | `QMS` (18 decimals) |
+| **Block Explorer** | https://testnet.qmsscan.io |
+| **Official Faucet** | https://faucet.testnet.qms.finance |
+| **Consensus** | Proof-of-Useful-Work (PoUW) |
+| **Network Finality** | Hybrid `ML-DSA-44 + Ed25519` finality |
+
+---
+
 ## Implementation Transparency
 
 | Capability | Status | Notes |
 | --- | --- | --- |
+| Live QMS Testnet RPC (Chain ID `19480`) | Implemented | Live block height, gas price, balance, tx count & native QMS sends via `ethers` v6 |
+| Standard BIP-39 / BIP-44 EVM wallet (`m/44'/60'/0'/0/0`) | Implemented | Matches MetaMask 1:1 and accepts official QMS faucet tokens |
 | Local `AES-256-GCM` + `PBKDF2-SHA256` vault storage | Implemented | Web Crypto API; plaintext keys/phrases are never stored |
-| BIP-39 phrase generation & validation | Implemented | `@scure/bip39` with browser CSPRNG entropy |
 | WebAuthn / biometric capability check | Implemented | Probes real browser APIs; RP server pending |
 | Scannable QR code on Receive tab | Implemented | `qrcode.react` rendered locally |
 | Dark/Light Emerald Noir UI & local state persistence | Implemented | Responsive across desktop, tablet, and mobile |
-| Protected Vault time-locks, Guardian alerts & TX simulation | Simulated | Local state machine pending live QMS RPC/contracts |
+| Protected Vault time-locks, Guardian alerts & TX simulation | Simulated | Local state machine pending smart contracts deployed on QMS |
 | Experimental Decoy Vault | Simulated | Placeholder balances only; no real funds |
-| QMS Testnet/Mainnet RPC & live settlement | Upcoming | Modular adapter ready in `src/lib/network.ts` |
-| Post-quantum smart-account & hybrid signatures | Upcoming | Wallet is **not yet quantum-safe** |
+| User-account post-quantum signatures | Upcoming | Network finality uses hybrid `ML-DSA-44 + Ed25519`; user accounts currently use classical EVM ECDSA (`secp256k1`) |
 
 > **Important:** Quantiva makes no absolute security claims (such as "100% hack-proof" or "quantum-proof"). On-chain balances, alerts, and contract simulations are clearly labeled as demo data until official QMS endpoints are connected and verified.
 

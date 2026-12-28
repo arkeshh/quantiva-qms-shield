@@ -1,5 +1,6 @@
 import { generateMnemonic, validateMnemonic } from '@scure/bip39';
 import { wordlist } from '@scure/bip39/wordlists/english';
+import { ethers } from 'ethers';
 import type { AuthMethod, EncryptedVaultRecord } from '../types/wallet';
 
 const STORAGE_KEY = 'quantiva_qms_shield_vault_v1';
@@ -45,19 +46,22 @@ export function isValidRecoveryPhrase(phrase: string): boolean {
 }
 
 /**
- * Derives a deterministic, non-reversible preview address from the phrase
- * using SHA-256 so the UI shows a consistent mock QMS address without ever
- * exposing or storing the raw phrase.
- * Note: Replace with official QMS chain key derivation once QMS SDK is verified.
+ * Derives a REAL standard BIP-44 EVM address (m/44'/60'/0'/0/0) compatible with
+ * QMS Network Testnet (Chain ID 19480) and MetaMask.
  */
 export async function derivePreviewAddress(seedMaterial: string): Promise<string> {
+  const normalized = seedMaterial.trim().toLowerCase().replace(/\s+/g, ' ');
+  if (validateMnemonic(normalized, wordlist)) {
+    const hdWallet = ethers.HDNodeWallet.fromPhrase(normalized);
+    return hdWallet.address;
+  }
   const enc = new TextEncoder();
-  const digest = await crypto.subtle.digest('SHA-256', enc.encode(`qms-preview:${seedMaterial}`));
+  const digest = await crypto.subtle.digest('SHA-256', enc.encode(`qms-key:${normalized}`));
   const hex = Array.from(new Uint8Array(digest))
     .slice(0, 20)
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
-  return `0x${hex}`;
+  return ethers.getAddress(`0x${hex}`);
 }
 
 async function deriveEncryptionKey(passcode: string, salt: Uint8Array): Promise<CryptoKey> {

@@ -1,7 +1,14 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import {
+  fetchQmsLiveSnapshot,
+  sendLiveQmsTransfer,
+  type LiveQmsSnapshot,
+  type LiveSendResult,
+} from '../lib/network';
+import {
   clearEncryptedVault,
   createEncryptedVault,
+  decryptVaultSecret,
   detectDeviceCapabilities,
   loadEncryptedVault,
   saveVaultMetadata,
@@ -30,6 +37,7 @@ import type {
   GuardianAlert,
   GuardianContact,
   NavTab,
+  NetworkMode,
   SecuritySubTab,
   TokenApproval,
   TokenBalance,
@@ -111,6 +119,19 @@ interface WalletContextValue {
   setActiveTab: (tab: NavTab) => void;
   securitySubTab: SecuritySubTab;
   setSecuritySubTab: (sub: SecuritySubTab) => void;
+
+  // Live QMS Testnet (Chain ID 19480)
+  networkMode: NetworkMode;
+  setNetworkMode: (mode: NetworkMode) => void;
+  liveQms: LiveQmsSnapshot;
+  isRefreshingLive: boolean;
+  refreshLiveQms: () => Promise<void>;
+  sendRealQmsTransfer: (params: {
+    to: string;
+    amountQms: number;
+    passcode: string;
+    note?: string;
+  }) => Promise<LiveSendResult>;
 
   // Auth & Vault
   vaultRecord: EncryptedVaultRecord | null;
@@ -213,6 +234,19 @@ function loadSettings(): WalletSettings {
 export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [activeTab, setActiveTab] = useState<NavTab>('home');
   const [securitySubTab, setSecuritySubTab] = useState<SecuritySubTab>('guardian');
+  const [networkMode, setNetworkMode] = useState<NetworkMode>('testnet');
+  const [liveQms, setLiveQms] = useState<LiveQmsSnapshot>({
+    connected: false,
+    chainId: null,
+    blockNumber: null,
+    gasPriceGwei: null,
+    balanceWei: '0',
+    balanceQms: 0,
+    txCount: 0,
+    latencyMs: null,
+    lastUpdated: new Date().toISOString(),
+  });
+  const [isRefreshingLive, setIsRefreshingLive] = useState(false);
   const [vaultRecord, setVaultRecord] = useState<EncryptedVaultRecord | null>(() =>
     loadEncryptedVault()
   );
@@ -273,6 +307,26 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   useEffect(() => {
     detectDeviceCapabilities().then(setCapabilities);
   }, []);
+
+  const refreshLiveQms = async (addressOverride?: string) => {
+    const addr = addressOverride ?? vaultRecord?.displayAddress ?? '';
+    setIsRefreshingLive(true);
+    try {
+      const snap = await fetchQmsLiveSnapshot(addr);
+      setLiveQms(snap);
+    } finally {
+      setIsRefreshingLive(false);
+    }
+  };
+
+  useEffect(() => {
+    refreshLiveQms();
+    const timer = window.setInterval(() => {
+      refreshLiveQms();
+    }, 15_000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vaultRecord?.displayAddress]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -586,6 +640,45 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     );
     notify(`Demo transfer of ${amount} ${tokenSymbol} recorded.`, 'emerald');
     return newTx;
+  };
+
+  const sendRealQmsTransfer: WalletContextValue['sendRealQmsTransfer'] = async ({
+    to,
+    amountQms,
+    passcode,
+    note,
+  }) => {
+    if (!vaultRecord) throw new Error('No wallet initialized.');
+    const mnemonic = await decryptVaultSecret(vaultRecord, passcode);
+    const result = await sendLiveQmsTransfer({ mnemonic, to, amountQms });
+
+    const newTx: TransactionRecord = {
+      id: `tx-live-${Date.now()}`,
+      type: 'send',
+      tokenSymbol: 'QMS',
+      amount: amountQms,
+      usdValue: 0,
+      counterparty: to,
+      timestamp: new Date().toISOString(),
+      status: 'confirmed',
+      txHash: result.txHash,
+      networkFeeQms: result.gasUsedQms,
+      riskLevel: 'low',
+      note: note ?? `Confirmed on QMS Testnet (Block #${result.blockNumber ?? 'pending'})`,
+      isDemo: false,
+    };
+
+    setTransactions((prev) => [newTx, ...prev]);
+    pushActivity(
+      'wallet',
+      `Live QMS Testnet send: ${amountQms} QMS`,
+      `Confirmed on Chain ID 19480 · Hash ${result.txHash.slice(0, 12)}...`,
+      'ok',
+      'implemented'
+    );
+    notify(`Sent ${amountQms} QMS on QMS Testnet!`, 'emerald');
+    await refreshLiveQms();
+    return result;
   };
 
   const lockFundsInVault: WalletContextValue['lockFundsInVault'] = ({
@@ -948,6 +1041,12 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setActiveTab,
         securitySubTab,
         setSecuritySubTab,
+        networkMode,
+        setNetworkMode,
+        liveQms,
+        isRefreshingLive,
+        refreshLiveQms,
+        sendRealQmsTransfer,
         vaultRecord,
         isLocked,
         setIsLocked,
