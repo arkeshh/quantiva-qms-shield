@@ -10,10 +10,12 @@ import {
   Eye,
   EyeOff,
   Lock,
+  Plus,
   RefreshCw,
   Shield,
   ShieldAlert,
   ShieldCheck,
+  Trash2,
   Vault,
 } from 'lucide-react';
 import {
@@ -27,7 +29,13 @@ import {
 import { useWallet } from '../context/WalletContext';
 import { BALANCE_HISTORY_DATA } from '../data/demoData';
 import { shortenAddress } from '../lib/crypto';
-import { addressExplorerUrl, QMS_NETWORK_CONFIG, txExplorerUrl } from '../lib/network';
+import {
+  addressExplorerUrl,
+  QMS_NETWORK_CONFIG,
+  readErc20TokenInfo,
+  txExplorerUrl,
+  type CustomTokenInfo,
+} from '../lib/network';
 import type { TransactionRecord } from '../types/wallet';
 import { Badge, Button, Card, Input, Modal, NoticeBanner, ScoreRing } from '../components/ui';
 
@@ -75,6 +83,90 @@ export const DashboardPage: React.FC = () => {
   const [syncPasscode, setSyncPasscode] = useState('');
   const [syncError, setSyncError] = useState('');
   const [syncing, setSyncing] = useState(false);
+  const [customTokens, setCustomTokens] = useState<CustomTokenInfo[]>([]);
+  const [tokenModalOpen, setTokenModalOpen] = useState(false);
+  const [tokenContractInput, setTokenContractInput] = useState('');
+  const [tokenError, setTokenError] = useState('');
+  const [addingToken, setAddingToken] = useState(false);
+  const [refreshingTokens, setRefreshingTokens] = useState(false);
+
+  const CUSTOM_TOKENS_KEY = 'quantiva_qms_custom_erc20_v1';
+
+  const loadCustomTokenAddresses = (): string[] => {
+    try {
+      const raw = localStorage.getItem(CUSTOM_TOKENS_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  };
+
+  const refreshCustomTokens = async (addrList?: string[]) => {
+    if (!vaultRecord) return;
+    const list = addrList ?? loadCustomTokenAddresses();
+    if (list.length === 0) {
+      setCustomTokens([]);
+      return;
+    }
+    setRefreshingTokens(true);
+    try {
+      const results = await Promise.allSettled(
+        list.map((c) => readErc20TokenInfo(c, vaultRecord.displayAddress))
+      );
+      setCustomTokens(
+        results
+          .filter((r): r is PromiseFulfilledResult<CustomTokenInfo> => r.status === 'fulfilled')
+          .map((r) => r.value)
+      );
+    } finally {
+      setRefreshingTokens(false);
+    }
+  };
+
+  React.useEffect(() => {
+    refreshCustomTokens();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vaultRecord?.displayAddress]);
+
+  const handleAddCustomToken = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!vaultRecord) return;
+    const addr = tokenContractInput.trim();
+    if (!/^0x[a-fA-F0-9]{40}$/.test(addr)) {
+      setTokenError('Enter a valid 42-character ERC-20 contract address.');
+      return;
+    }
+    setTokenError('');
+    setAddingToken(true);
+    try {
+      const info = await readErc20TokenInfo(addr, vaultRecord.displayAddress);
+      const existing = loadCustomTokenAddresses();
+      const next = existing.some((a) => a.toLowerCase() === info.address.toLowerCase())
+        ? existing
+        : [...existing, info.address];
+      localStorage.setItem(CUSTOM_TOKENS_KEY, JSON.stringify(next));
+      await refreshCustomTokens(next);
+      setTokenContractInput('');
+      setTokenModalOpen(false);
+      notify(`Added ${info.symbol} from QMS Testnet.`, 'emerald');
+    } catch {
+      setTokenError('Could not read ERC-20 metadata at this address on QMS Testnet (19480).');
+    } finally {
+      setAddingToken(false);
+    }
+  };
+
+  const handleRemoveCustomToken = (address: string) => {
+    const next = loadCustomTokenAddresses().filter(
+      (a) => a.toLowerCase() !== address.toLowerCase()
+    );
+    localStorage.setItem(CUSTOM_TOKENS_KEY, JSON.stringify(next));
+    setCustomTokens((prev) =>
+      prev.filter((t) => t.address.toLowerCase() !== address.toLowerCase())
+    );
+    notify('Custom token removed.', 'info');
+  };
   const isLegacyAddress = Boolean(vaultRecord && vaultRecord.derivation !== 'bip44-evm');
   const isDecoy = settings.decoyVaultEnabled;
   const isLiveMode = networkMode === 'testnet' && !isDecoy;
@@ -418,6 +510,102 @@ export const DashboardPage: React.FC = () => {
               </div>
             </Card>
           </div>
+
+          {/* Custom ERC-20 Tokens (Live on QMS Testnet) */}
+          <Card padding="none" className="overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-[var(--border-subtle)]">
+              <div>
+                <h2 className="font-display text-[15px] font-bold text-[var(--text-primary)]">
+                  Custom ERC-20 Tokens
+                </h2>
+                <p className="text-[11.5px] text-[var(--text-secondary)]">
+                  Read live balances from any ERC-20 contract on QMS Testnet (19480)
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {customTokens.length > 0 && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    icon={
+                      <RefreshCw
+                        className={`w-3.5 h-3.5 ${refreshingTokens ? 'animate-spin' : ''}`}
+                      />
+                    }
+                    onClick={() => refreshCustomTokens()}
+                  >
+                    Refresh
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon={<Plus className="w-3.5 h-3.5" />}
+                  onClick={() => {
+                    setTokenError('');
+                    setTokenModalOpen(true);
+                  }}
+                >
+                  Add token
+                </Button>
+              </div>
+            </div>
+            {customTokens.length === 0 ? (
+              <div className="px-5 py-6 text-xs text-[var(--text-secondary)]">
+                No custom ERC-20 tokens added yet. Paste a contract address from QMSScan (such as
+                test USDC, USDT, or WQMS) to track its live balance here.
+              </div>
+            ) : (
+              <div className="divide-y divide-[var(--border-subtle)]">
+                {customTokens.map((tok) => (
+                  <div
+                    key={tok.address}
+                    className="px-5 py-3.5 flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold text-[var(--text-primary)]">
+                          {tok.symbol}
+                        </span>
+                        <span className="text-xs text-[var(--text-secondary)] truncate">
+                          {tok.name}
+                        </span>
+                      </div>
+                      <a
+                        href={addressExplorerUrl(tok.address)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[11px] font-mono-num text-[var(--text-muted)] hover:text-[#16A878] inline-flex items-center gap-1"
+                      >
+                        {shortenAddress(tok.address, 8, 6)}
+                        <ExternalLink className="w-2.5 h-2.5" />
+                      </a>
+                    </div>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <div className="text-right">
+                        <div className="text-sm font-semibold text-[var(--text-primary)] tabular-nums">
+                          {settings.hideBalances
+                            ? '••••'
+                            : tok.balanceNumber.toLocaleString(undefined, {
+                                maximumFractionDigits: Math.min(6, tok.decimals),
+                              })}
+                        </div>
+                        <div className="text-[10.5px] text-[var(--text-muted)]">{tok.symbol}</div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveCustomToken(tok.address)}
+                        aria-label={`Remove ${tok.symbol}`}
+                        className="p-1.5 text-[var(--text-muted)] hover:text-[var(--danger-text)] cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
 
           {/* Live Recent On-Chain Transactions */}
           <Card padding="none" className="overflow-hidden">
@@ -1097,6 +1285,48 @@ export const DashboardPage: React.FC = () => {
             </Button>
             <Button type="submit" fullWidth loading={syncing}>
               Verify & Sync Address
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Add Custom ERC-20 Token Modal */}
+      <Modal
+        open={tokenModalOpen}
+        onClose={() => setTokenModalOpen(false)}
+        title="Add Custom ERC-20 Token"
+        subtitle="Reads live symbol, decimals, and balanceOf directly from QMS Testnet (Chain ID 19480)."
+      >
+        <form onSubmit={handleAddCustomToken} className="space-y-4">
+          <Input
+            label="Token contract address"
+            placeholder="0x..."
+            value={tokenContractInput}
+            onChange={(e) => {
+              setTokenContractInput(e.target.value);
+              setTokenError('');
+            }}
+            error={tokenError}
+            className="font-mono-num"
+          />
+          <NoticeBanner tone="info">
+            Verify token contract addresses on{' '}
+            <a
+              href={QMS_NETWORK_CONFIG.explorerUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="underline font-medium"
+            >
+              testnet.qmsscan.io
+            </a>{' '}
+            before interacting.
+          </NoticeBanner>
+          <div className="flex gap-2.5">
+            <Button type="button" variant="secondary" onClick={() => setTokenModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" fullWidth loading={addingToken}>
+              Read & Add Token
             </Button>
           </div>
         </form>

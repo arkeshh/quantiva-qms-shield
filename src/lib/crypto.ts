@@ -161,6 +161,28 @@ export function saveVaultMetadata(record: EncryptedVaultRecord): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(record));
 }
 
+/**
+ * Validates and imports an AES-256-GCM encrypted backup JSON exported from Quantiva.
+ * Never accepts plaintext recovery phrases.
+ */
+export function importEncryptedVaultJson(rawJson: string): EncryptedVaultRecord {
+  const parsed = JSON.parse(rawJson) as Partial<EncryptedVaultRecord>;
+  if (
+    parsed.version !== 1 ||
+    !parsed.displayAddress ||
+    !parsed.cipher ||
+    parsed.cipher.alg !== 'AES-GCM' ||
+    !parsed.cipher.ciphertextB64 ||
+    !parsed.cipher.ivB64 ||
+    !parsed.cipher.saltB64
+  ) {
+    throw new Error('Invalid Quantiva encrypted backup file.');
+  }
+  const record = parsed as EncryptedVaultRecord;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(record));
+  return record;
+}
+
 export function clearEncryptedVault(): void {
   localStorage.removeItem(STORAGE_KEY);
 }

@@ -763,6 +763,71 @@ export const SecurityPage: React.FC = () => {
             )}
           </Card>
 
+          {/* Developer Tools & Network Manifest */}
+          <Card padding="none" className="overflow-hidden">
+            <div className="px-5 py-4 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-display text-[15px] font-bold text-[var(--text-primary)]">
+                  Developer Tools & Network Manifest
+                </h2>
+                <p className="text-[11.5px] text-[var(--text-secondary)]">
+                  Verified QMS Testnet parameters and local account derivation spec.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                icon={<Download className="w-3.5 h-3.5" />}
+                onClick={() => {
+                  const manifest = {
+                    app: 'Quantiva — QMS Shield',
+                    network: QMS_NETWORK_CONFIG.name,
+                    chainId: QMS_NETWORK_CONFIG.chainId,
+                    chainIdHex: QMS_NETWORK_CONFIG.chainIdHex,
+                    rpcUrl: QMS_NETWORK_CONFIG.rpcUrl,
+                    wsRpcUrl: QMS_NETWORK_CONFIG.wsRpcUrl,
+                    explorerUrl: QMS_NETWORK_CONFIG.explorerUrl,
+                    faucetUrl: QMS_NETWORK_CONFIG.faucetUrl,
+                    consensus: QMS_NETWORK_CONFIG.consensus,
+                    networkFinality: QMS_NETWORK_CONFIG.finalityLabel,
+                    derivationPath: "m/44'/60'/0'/0/0",
+                    accountSigning: 'ECDSA (secp256k1)',
+                    localKeyEncryption: 'AES-256-GCM + PBKDF2-SHA256 (150000 iterations)',
+                  };
+                  const blob = new Blob([JSON.stringify(manifest, null, 2)], {
+                    type: 'application/json',
+                  });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = 'quantiva-qms-testnet-manifest.json';
+                  a.click();
+                  URL.revokeObjectURL(url);
+                  notify('Downloaded QMS Testnet manifest JSON.', 'emerald');
+                }}
+              >
+                Download JSON
+              </Button>
+            </div>
+            <div className="p-4 sm:px-5 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+              {[
+                { label: 'Chain ID', value: `${QMS_NETWORK_CONFIG.chainId} (${QMS_NETWORK_CONFIG.chainIdHex})` },
+                { label: 'RPC URL', value: QMS_NETWORK_CONFIG.rpcUrl },
+                { label: 'WebSocket', value: QMS_NETWORK_CONFIG.wsRpcUrl },
+                { label: 'Explorer', value: QMS_NETWORK_CONFIG.explorerUrl },
+                { label: 'Derivation Path', value: "m/44'/60'/0'/0/0 (BIP-44 EVM)" },
+                { label: 'Account Signing', value: 'ECDSA (secp256k1)' },
+              ].map((item) => (
+                <div key={item.label} className="surface-subtle p-3">
+                  <div className="text-[11px] text-[var(--text-muted)]">{item.label}</div>
+                  <div className="mt-0.5 font-mono-num text-[11.5px] text-[var(--text-primary)] break-all">
+                    {item.value}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+
           {/* Transparent Implementation Matrix */}
           <Card padding="none" className="overflow-hidden">
             <div className="px-5 py-4 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">

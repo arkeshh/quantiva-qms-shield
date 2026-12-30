@@ -10,9 +10,12 @@ import {
   Droplets,
   ExternalLink,
   FileSearch,
+  Layers,
   Lock,
+  Plus,
   ShieldAlert,
   ShieldCheck,
+  Trash2,
 } from 'lucide-react';
 import { useWallet } from '../context/WalletContext';
 import { isValidAddressFormat, shortenAddress } from '../lib/crypto';
@@ -58,7 +61,17 @@ export const TransferPage: React.FC = () => {
     notify,
   } = useWallet();
 
-  const [mode, setMode] = useState<'send' | 'receive'>('send');
+  const [mode, setMode] = useState<'send' | 'batch' | 'receive'>('send');
+  const [batchRows, setBatchRows] = useState<Array<{ id: string; to: string; amount: string }>>([
+    { id: 'b-1', to: '', amount: '' },
+    { id: 'b-2', to: '', amount: '' },
+  ]);
+  const [batchPasscode, setBatchPasscode] = useState('');
+  const [batchError, setBatchError] = useState('');
+  const [batchSending, setBatchSending] = useState(false);
+  const [batchResults, setBatchResults] = useState<
+    Array<{ to: string; amount: string; txHash?: string; explorerUrl?: string; error?: string }>
+  >([]);
   const [txKind, setTxKind] = useState<'send' | 'approve'>('send');
   const [tokenSymbol, setTokenSymbol] = useState('QMS');
   const [recipient, setRecipient] = useState('');
@@ -250,7 +263,7 @@ export const TransferPage: React.FC = () => {
       )}
 
       {/* Mode Switch */}
-      <div className="inline-flex p-1 rounded-[12px] bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)]">
+      <div className="inline-flex flex-wrap p-1 rounded-[12px] bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)]">
         <button
           onClick={() => setMode('send')}
           className={`px-4 py-2 rounded-[9px] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
@@ -259,7 +272,17 @@ export const TransferPage: React.FC = () => {
               : 'text-[var(--text-secondary)]'
           }`}
         >
-          <ArrowUpRight className="w-3.5 h-3.5" /> Send / Simulate
+          <ArrowUpRight className="w-3.5 h-3.5" /> Send
+        </button>
+        <button
+          onClick={() => setMode('batch')}
+          className={`px-4 py-2 rounded-[9px] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+            mode === 'batch'
+              ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs border border-[var(--border-subtle)]'
+              : 'text-[var(--text-secondary)]'
+          }`}
+        >
+          <Layers className="w-3.5 h-3.5" /> Batch send
         </button>
         <button
           onClick={() => setMode('receive')}
@@ -551,6 +574,251 @@ export const TransferPage: React.FC = () => {
               <strong>never</strong> guarantees a transaction is safe. Live RPC trace simulation
               will be activated once QMS endpoints are verified.
             </NoticeBanner>
+          </Card>
+        </div>
+      ) : mode === 'batch' ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <Card padding="lg" className="lg:col-span-7 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
+                  Batch Send QMS (2–10 recipients)
+                </h2>
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                  Broadcast sequentially on QMS Testnet (1 transaction per recipient).
+                </p>
+              </div>
+              <Badge tone="neutral">{batchRows.length} / 10</Badge>
+            </div>
+
+            <div className="space-y-3">
+              {batchRows.map((row, idx) => (
+                <div
+                  key={row.id}
+                  className="surface-subtle p-3 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end"
+                >
+                  <div className="sm:col-span-7">
+                    <Input
+                      label={`Recipient ${idx + 1}`}
+                      placeholder="0x..."
+                      value={row.to}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setBatchRows((prev) =>
+                          prev.map((r) => (r.id === row.id ? { ...r, to: val } : r))
+                        );
+                        setBatchError('');
+                      }}
+                      className="font-mono-num text-xs"
+                    />
+                  </div>
+                  <div className="sm:col-span-4">
+                    <Input
+                      label="QMS"
+                      type="number"
+                      step="any"
+                      placeholder="0.00"
+                      value={row.amount}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setBatchRows((prev) =>
+                          prev.map((r) => (r.id === row.id ? { ...r, amount: val } : r))
+                        );
+                        setBatchError('');
+                      }}
+                    />
+                  </div>
+                  <div className="sm:col-span-1 flex justify-end pb-1">
+                    {batchRows.length > 2 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setBatchRows((prev) => prev.filter((r) => r.id !== row.id))
+                        }
+                        aria-label="Remove recipient"
+                        className="p-2 text-[var(--text-muted)] hover:text-[var(--danger-text)] cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              icon={<Plus className="w-3.5 h-3.5" />}
+              disabled={batchRows.length >= 10}
+              onClick={() =>
+                setBatchRows((prev) => [
+                  ...prev,
+                  { id: `b-${Date.now()}`, to: '', amount: '' },
+                ])
+              }
+            >
+              Add recipient
+            </Button>
+
+            {batchResults.length > 0 && (
+              <div className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
+                <div className="text-xs font-semibold text-[var(--text-primary)]">
+                  Batch results
+                </div>
+                {batchResults.map((res, i) => (
+                  <div
+                    key={i}
+                    className="surface-subtle p-2.5 flex items-center justify-between gap-2 text-xs"
+                  >
+                    <span className="font-mono-num text-[var(--text-secondary)]">
+                      {shortenAddress(res.to, 6, 4)} · {res.amount} QMS
+                    </span>
+                    {res.txHash && res.explorerUrl ? (
+                      <a
+                        href={res.explorerUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[#16A878] hover:underline inline-flex items-center gap-1"
+                      >
+                        Confirmed <ExternalLink className="w-3 h-3" />
+                      </a>
+                    ) : (
+                      <span className="text-[var(--danger-text)]">{res.error ?? 'Failed'}</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          <Card padding="lg" className="lg:col-span-5 flex flex-col justify-between space-y-4">
+            {(() => {
+              const totalQms = batchRows.reduce((acc, r) => {
+                const n = Number(r.amount);
+                return Number.isFinite(n) && n > 0 ? acc + n : acc;
+              }, 0);
+              const remaining = Math.max(0, liveQms.balanceQms - totalQms);
+              return (
+                <>
+                  <div className="space-y-4">
+                    <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
+                      Batch summary
+                    </h2>
+                    <div className="surface-subtle p-4 space-y-2.5 text-xs">
+                      <div className="flex justify-between">
+                        <span className="text-[var(--text-secondary)]">Recipients</span>
+                        <span className="font-semibold text-[var(--text-primary)] tabular-nums">
+                          {batchRows.length}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-[var(--text-secondary)]">Transactions required</span>
+                        <span className="font-semibold text-[var(--text-primary)] tabular-nums">
+                          {batchRows.length} (sequential EOA)
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-[var(--text-secondary)]">Total QMS</span>
+                        <span className="font-mono-num font-semibold text-[var(--text-primary)]">
+                          {totalQms.toFixed(6)} QMS
+                        </span>
+                      </div>
+                      <div className="flex justify-between pt-2 border-t border-[var(--border-subtle)]">
+                        <span className="text-[var(--text-secondary)]">After batch</span>
+                        <span
+                          className={`font-mono-num font-semibold ${
+                            totalQms > liveQms.balanceQms
+                              ? 'text-[var(--danger-text)]'
+                              : 'text-[var(--accent-text)]'
+                          }`}
+                        >
+                          {totalQms > liveQms.balanceQms
+                            ? 'Insufficient balance'
+                            : `${remaining.toFixed(6)} QMS`}
+                        </span>
+                      </div>
+                    </div>
+
+                    <Input
+                      type="password"
+                      label="Vault passcode to sign batch"
+                      placeholder="Enter vault passcode"
+                      value={batchPasscode}
+                      onChange={(e) => {
+                        setBatchPasscode(e.target.value);
+                        setBatchError('');
+                      }}
+                      error={batchError}
+                    />
+                  </div>
+
+                  <div className="space-y-3">
+                    <Button
+                      fullWidth
+                      size="lg"
+                      loading={batchSending}
+                      disabled={networkMode !== 'testnet' || settings.emergencyFrozen}
+                      onClick={async () => {
+                        const invalid = batchRows.some(
+                          (r) => !isValidAddressFormat(r.to) || !(Number(r.amount) > 0)
+                        );
+                        if (invalid) {
+                          setBatchError('Enter a valid 0x address and positive amount in every row.');
+                          return;
+                        }
+                        if (totalQms > liveQms.balanceQms) {
+                          setBatchError('Total exceeds your live QMS Testnet balance.');
+                          return;
+                        }
+                        if (!batchPasscode) {
+                          setBatchError('Enter your vault passcode to sign on QMS Testnet.');
+                          return;
+                        }
+                        setBatchSending(true);
+                        setBatchError('');
+                        setBatchResults([]);
+                        const out: typeof batchResults = [];
+                        for (const row of batchRows) {
+                          try {
+                            const res = await sendRealQmsTransfer({
+                              to: row.to.trim(),
+                              amountQms: Number(row.amount),
+                              passcode: batchPasscode,
+                              note: 'Sequential batch transfer',
+                            });
+                            out.push({
+                              to: row.to.trim(),
+                              amount: row.amount,
+                              txHash: res.txHash,
+                              explorerUrl: res.explorerUrl,
+                            });
+                          } catch (err) {
+                            out.push({
+                              to: row.to.trim(),
+                              amount: row.amount,
+                              error: err instanceof Error ? err.message : 'Failed',
+                            });
+                            break;
+                          }
+                        }
+                        setBatchResults(out);
+                        setBatchSending(false);
+                        setBatchPasscode('');
+                      }}
+                    >
+                      Sign & send batch on QMS Testnet
+                    </Button>
+                    <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+                      Because standard EOA accounts do not bundle UserOps, each recipient is sent
+                      as its own confirmed transaction. One-signature batching requires a deployed
+                      smart account.
+                    </p>
+                  </div>
+                </>
+              );
+            })()}
           </Card>
         </div>
       ) : (

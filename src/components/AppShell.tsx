@@ -34,6 +34,7 @@ const NAV_ITEMS: Array<{
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const {
+    setShowLanding,
     activeTab,
     setActiveTab,
     networkMode,
@@ -143,6 +144,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               </button>
             </div>
           )}
+          <button
+            type="button"
+            onClick={() => setShowLanding(true)}
+            className="w-full text-center py-1.5 text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+          >
+            ← Back to overview
+          </button>
         </div>
       </aside>
 

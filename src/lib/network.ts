@@ -162,6 +162,56 @@ export async function estimateQmsGas(to: string, amountQms: number): Promise<{
   };
 }
 
+export interface CustomTokenInfo {
+  address: string;
+  symbol: string;
+  name: string;
+  decimals: number;
+  balanceFormatted: string;
+  balanceNumber: number;
+}
+
+const MINIMAL_ERC20_ABI = [
+  'function name() view returns (string)',
+  'function symbol() view returns (string)',
+  'function decimals() view returns (uint8)',
+  'function balanceOf(address owner) view returns (uint256)',
+];
+
+/**
+ * Reads live ERC-20 token metadata and balance from QMS Testnet (Chain ID 19480).
+ */
+export async function readErc20TokenInfo(
+  contractAddress: string,
+  ownerAddress: string
+): Promise<CustomTokenInfo> {
+  const provider = getQmsProvider();
+  const cleanContract = ethers.getAddress(contractAddress.trim().toLowerCase());
+  const contract = new ethers.Contract(cleanContract, MINIMAL_ERC20_ABI, provider);
+
+  const [symbol, name, decimalsRaw, balanceRaw] = await Promise.all([
+    contract.symbol() as Promise<string>,
+    contract.name().catch(() => 'ERC-20 Token') as Promise<string>,
+    contract.decimals() as Promise<bigint | number>,
+    ethers.isAddress(ownerAddress)
+      ? (contract.balanceOf(ownerAddress) as Promise<bigint>)
+      : Promise.resolve(0n),
+  ]);
+
+  const decimals = Number(decimalsRaw);
+  const formatted = ethers.formatUnits(balanceRaw, decimals);
+  const num = Number(formatted);
+
+  return {
+    address: cleanContract,
+    symbol: symbol || 'TOKEN',
+    name: name || symbol || 'Custom Token',
+    decimals: Number.isFinite(decimals) ? decimals : 18,
+    balanceFormatted: formatted,
+    balanceNumber: Number.isFinite(num) ? num : 0,
+  };
+}
+
 export interface LiveSendResult {
   txHash: string;
   explorerUrl: string;

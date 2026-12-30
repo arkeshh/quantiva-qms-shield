@@ -11,6 +11,7 @@ import {
   decryptVaultSecret,
   derivePreviewAddress,
   detectDeviceCapabilities,
+  importEncryptedVaultJson,
   loadEncryptedVault,
   saveVaultMetadata,
   type DeviceSecurityCapabilities,
@@ -116,6 +117,8 @@ const DEFAULT_SETTINGS: WalletSettings = {
 
 interface WalletContextValue {
   // Navigation
+  showLanding: boolean;
+  setShowLanding: (show: boolean) => void;
   activeTab: NavTab;
   setActiveTab: (tab: NavTab) => void;
   securitySubTab: SecuritySubTab;
@@ -149,6 +152,7 @@ interface WalletContextValue {
     biometricEnabled: boolean;
   }) => Promise<EncryptedVaultRecord>;
   markRecoveryBackedUp: () => void;
+  importBackupFile: (rawJson: string) => EncryptedVaultRecord;
   resetWalletAndDemo: () => void;
 
   // Settings
@@ -234,6 +238,7 @@ function loadSettings(): WalletSettings {
 }
 
 export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [showLanding, setShowLanding] = useState(true);
   const [activeTab, setActiveTab] = useState<NavTab>('home');
   const [securitySubTab, setSecuritySubTab] = useState<SecuritySubTab>('guardian');
   const [networkMode, setNetworkMode] = useState<NetworkMode>('testnet');
@@ -428,6 +433,15 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       'implemented'
     );
     notify('Recovery backup status updated.', 'emerald');
+  };
+
+  const importBackupFile: WalletContextValue['importBackupFile'] = (rawJson) => {
+    const record = importEncryptedVaultJson(rawJson);
+    setVaultRecord(record);
+    setIsLocked(true);
+    setShowLanding(false);
+    notify('Encrypted backup imported. Enter your passcode to unlock.', 'emerald');
+    return record;
   };
 
   const resetWalletAndDemo = () => {
@@ -1060,6 +1074,8 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   return (
     <WalletContext.Provider
       value={{
+        showLanding,
+        setShowLanding,
         activeTab,
         setActiveTab,
         securitySubTab,
@@ -1077,6 +1093,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         capabilities,
         setupWallet,
         markRecoveryBackedUp,
+        importBackupFile,
         resetWalletAndDemo,
         settings,
         updateSettings,

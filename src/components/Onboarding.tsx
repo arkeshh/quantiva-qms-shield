@@ -30,7 +30,9 @@ type FlowStep =
   | 'set_passcode';
 
 export const Onboarding: React.FC = () => {
-  const { setupWallet, capabilities, settings, toggleTheme, notify } = useWallet();
+  const { setupWallet, importBackupFile, setShowLanding, capabilities, settings, toggleTheme, notify } =
+    useWallet();
+  const backupInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const [step, setStep] = useState<FlowStep>('welcome');
   const [authMethod, setAuthMethod] = useState<AuthMethod>('create');
@@ -289,7 +291,15 @@ export const Onboarding: React.FC = () => {
           <div className="lg:hidden">
             <QuantivaWordmark size="sm" subtitle="QMS Shield" />
           </div>
-          <div className="hidden lg:block">
+          <div className="hidden lg:flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setShowLanding(true)}
+              className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" /> Overview
+            </button>
+            <span className="text-[var(--border-strong)]">|</span>
             <Badge tone="neutral">Testnet only · Local key encryption</Badge>
           </div>
           <button
@@ -352,6 +362,32 @@ export const Onboarding: React.FC = () => {
                     }}
                   >
                     Import Existing Wallet
+                  </Button>
+                  <input
+                    ref={backupInputRef}
+                    type="file"
+                    accept="application/json,.json"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      try {
+                        const text = await file.text();
+                        importBackupFile(text);
+                      } catch {
+                        notify('Invalid Quantiva encrypted backup file (.json).', 'danger');
+                      }
+                    }}
+                  />
+                  <Button
+                    fullWidth
+                    size="md"
+                    variant="ghost"
+                    icon={<Lock className="w-4 h-4" />}
+                    onClick={() => backupInputRef.current?.click()}
+                  >
+                    Restore encrypted backup (.json)
                   </Button>
                 </div>
 
