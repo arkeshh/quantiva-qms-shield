@@ -294,7 +294,7 @@ export const DashboardPage: React.FC = () => {
                       icon={
                         <span
                           className={`w-1.5 h-1.5 rounded-full ${
-                            liveQms.connected ? 'bg-[#16A878]' : 'bg-[#d99b26]'
+                            liveQms.connected ? 'bg-[#22D3EE]' : 'bg-[#d99b26]'
                           }`}
                         />
                       }
@@ -379,7 +379,7 @@ export const DashboardPage: React.FC = () => {
                     href={QMS_NETWORK_CONFIG.faucetUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[10px] text-xs font-medium bg-[#16A878] hover:bg-[#139368] text-white transition-colors"
+                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[10px] text-xs font-medium bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white transition-colors"
                   >
                     <Droplets className="w-3.5 h-3.5" /> Faucet
                   </a>
@@ -446,7 +446,7 @@ export const DashboardPage: React.FC = () => {
                     className="w-full surface-subtle p-3 flex items-center justify-between gap-3 hover:border-[var(--border-strong)] transition-colors cursor-pointer"
                   >
                     <span className="flex items-center gap-2.5 text-xs font-medium text-[var(--text-primary)]">
-                      <Cpu className="w-4 h-4 text-[#16A878]" />
+                      <Cpu className="w-4 h-4 text-[#22D3EE]" />
                       Account signing
                     </span>
                     <span className="inline-flex items-center gap-1 text-xs text-[var(--text-secondary)]">
@@ -460,7 +460,7 @@ export const DashboardPage: React.FC = () => {
                     className="w-full surface-subtle p-3 flex items-center justify-between gap-3 hover:border-[var(--border-strong)] transition-colors cursor-pointer"
                   >
                     <span className="flex items-center gap-2.5 text-xs font-medium text-[var(--text-primary)]">
-                      <Vault className="w-4 h-4 text-[#16A878]" />
+                      <Vault className="w-4 h-4 text-[#22D3EE]" />
                       Protected Vault
                     </span>
                     <span className="inline-flex items-center gap-1 text-xs text-[var(--text-secondary)]">
@@ -477,7 +477,7 @@ export const DashboardPage: React.FC = () => {
                     className="w-full surface-subtle p-3 flex items-center justify-between gap-3 hover:border-[var(--border-strong)] transition-colors cursor-pointer"
                   >
                     <span className="flex items-center gap-2.5 text-xs font-medium text-[var(--text-primary)]">
-                      <ShieldCheck className="w-4 h-4 text-[#16A878]" />
+                      <ShieldCheck className="w-4 h-4 text-[#22D3EE]" />
                       Encrypted backup
                     </span>
                     <span className="inline-flex items-center gap-1 text-xs text-[var(--text-secondary)]">
@@ -575,7 +575,7 @@ export const DashboardPage: React.FC = () => {
                         href={addressExplorerUrl(tok.address)}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-[11px] font-mono-num text-[var(--text-muted)] hover:text-[#16A878] inline-flex items-center gap-1"
+                        className="text-[11px] font-mono-num text-[var(--text-muted)] hover:text-[#22D3EE] inline-flex items-center gap-1"
                       >
                         {shortenAddress(tok.address, 8, 6)}
                         <ExternalLink className="w-2.5 h-2.5" />
@@ -623,7 +623,7 @@ export const DashboardPage: React.FC = () => {
                   href={addressExplorerUrl(vaultRecord.displayAddress)}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[#16A878] hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[#22D3EE] hover:underline"
                 >
                   Full history <ExternalLink className="w-3.5 h-3.5" />
                 </a>
@@ -643,7 +643,7 @@ export const DashboardPage: React.FC = () => {
                     href={QMS_NETWORK_CONFIG.faucetUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-[10px] text-xs font-medium bg-[#16A878] hover:bg-[#139368] text-white transition-colors"
+                    className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-[10px] text-xs font-medium bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white transition-colors"
                   >
                     <Droplets className="w-3.5 h-3.5" /> Get Test QMS
                   </a>
@@ -662,7 +662,7 @@ export const DashboardPage: React.FC = () => {
                     className="w-full px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[var(--bg-surface-subtle)]/70 transition-colors cursor-pointer"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-8 h-8 rounded-[10px] border bg-[var(--accent-soft)] border-[#16A878]/25 text-[#16A878] flex items-center justify-center shrink-0">
+                      <div className="w-8 h-8 rounded-[10px] border bg-[var(--accent-soft)] border-[#22D3EE]/25 text-[#22D3EE] flex items-center justify-center shrink-0">
                         <ArrowUpRight className="w-3.5 h-3.5" />
                       </div>
                       <div className="min-w-0">
@@ -678,7 +678,7 @@ export const DashboardPage: React.FC = () => {
                       <div className="text-[13px] font-semibold text-[var(--text-primary)] tabular-nums">
                         -{tx.amount.toLocaleString()} {tx.tokenSymbol}
                       </div>
-                      <div className="text-[11px] text-[#16A878]">Confirmed</div>
+                      <div className="text-[11px] text-[#22D3EE]">Confirmed</div>
                     </div>
                   </button>
                 ))}
@@ -737,7 +737,7 @@ export const DashboardPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveTab('vault')}
-                className="surface-subtle p-3.5 text-left hover:border-[#16A878]/40 transition-colors cursor-pointer"
+                className="surface-subtle p-3.5 text-left hover:border-[#22D3EE]/40 transition-colors cursor-pointer"
               >
                 <div className="flex items-center justify-between text-[11.5px] text-[var(--accent-text)]">
                   <span className="inline-flex items-center gap-1.5 font-medium">
@@ -754,12 +754,12 @@ export const DashboardPage: React.FC = () => {
             {/* Allocation hairline bar */}
             <div className="mt-3 h-2 rounded-full bg-[var(--bg-surface-subtle)] overflow-hidden flex">
               <div
-                className="h-full bg-[#16A878] transition-all duration-300"
+                className="h-full bg-[#22D3EE] transition-all duration-300"
                 style={{ width: `${vaultPct}%` }}
                 title="Protected Vault share"
               />
               <div
-                className="h-full bg-[#89958E]/45 transition-all duration-300"
+                className="h-full bg-[#8B9BB4]/45 transition-all duration-300"
                 style={{ width: `${100 - vaultPct}%` }}
                 title="Spending Balance share"
               />
@@ -774,10 +774,10 @@ export const DashboardPage: React.FC = () => {
               </span>
               <div className="flex items-center gap-3 text-[11px] text-[var(--text-muted)]">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#16A878]" /> Total
+                  <span className="w-2 h-2 rounded-full bg-[#22D3EE]" /> Total
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#B8F3D8]" /> Protected
+                  <span className="w-2 h-2 rounded-full bg-[#67E8F9]" /> Protected
                 </span>
               </div>
             </div>
@@ -789,26 +789,26 @@ export const DashboardPage: React.FC = () => {
                 >
                   <defs>
                     <linearGradient id="totalGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#16A878" stopOpacity={0.22} />
-                      <stop offset="95%" stopColor="#16A878" stopOpacity={0.01} />
+                      <stop offset="5%" stopColor="#22D3EE" stopOpacity={0.22} />
+                      <stop offset="95%" stopColor="#22D3EE" stopOpacity={0.01} />
                     </linearGradient>
                   </defs>
                   <XAxis
                     dataKey="day"
-                    tick={{ fill: '#89958E', fontSize: 10 }}
+                    tick={{ fill: '#8B9BB4', fontSize: 10 }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <YAxis
-                    tick={{ fill: '#89958E', fontSize: 10 }}
+                    tick={{ fill: '#8B9BB4', fontSize: 10 }}
                     axisLine={false}
                     tickLine={false}
                     tickFormatter={(v) => `$${Math.round(v / 1000)}k`}
                   />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: settings.theme === 'dark' ? '#182F28' : '#FFFFFF',
-                      borderColor: settings.theme === 'dark' ? '#244037' : '#DCE3DF',
+                      backgroundColor: settings.theme === 'dark' ? '#0D1526' : '#FFFFFF',
+                      borderColor: settings.theme === 'dark' ? '#1A2742' : '#DCE4F0',
                       borderRadius: '10px',
                       fontSize: '12px',
                     }}
@@ -820,14 +820,14 @@ export const DashboardPage: React.FC = () => {
                   <Area
                     type="monotone"
                     dataKey="total"
-                    stroke="#16A878"
+                    stroke="#22D3EE"
                     strokeWidth={2}
                     fill="url(#totalGrad)"
                   />
                   <Area
                     type="monotone"
                     dataKey="protected"
-                    stroke="#B8F3D8"
+                    stroke="#67E8F9"
                     strokeWidth={1.5}
                     strokeDasharray="4 3"
                     fill="none"
@@ -895,7 +895,7 @@ export const DashboardPage: React.FC = () => {
                 className="w-full surface-subtle p-3 flex items-center justify-between gap-3 hover:border-[var(--border-strong)] transition-colors cursor-pointer"
               >
                 <span className="flex items-center gap-2.5 text-xs font-medium text-[var(--text-primary)]">
-                  <Vault className="w-4 h-4 text-[#16A878]" />
+                  <Vault className="w-4 h-4 text-[#22D3EE]" />
                   Protected Vault
                 </span>
                 <span className="inline-flex items-center gap-1 text-xs text-[var(--accent-text)]">
@@ -912,7 +912,7 @@ export const DashboardPage: React.FC = () => {
                 className="w-full surface-subtle p-3 flex items-center justify-between gap-3 hover:border-[var(--border-strong)] transition-colors cursor-pointer"
               >
                 <span className="flex items-center gap-2.5 text-xs font-medium text-[var(--text-primary)]">
-                  <Cpu className="w-4 h-4 text-[#B8F3D8]" />
+                  <Cpu className="w-4 h-4 text-[#67E8F9]" />
                   Quantum Readiness
                 </span>
                 <span className="inline-flex items-center gap-1 text-xs text-[var(--text-secondary)] tabular-nums">
@@ -961,7 +961,7 @@ export const DashboardPage: React.FC = () => {
             </div>
             <button
               onClick={() => setActiveTab('vault')}
-              className="text-xs font-medium text-[#16A878] hover:underline cursor-pointer"
+              className="text-xs font-medium text-[#22D3EE] hover:underline cursor-pointer"
             >
               Move to Vault →
             </button>
@@ -969,7 +969,7 @@ export const DashboardPage: React.FC = () => {
           <div className="divide-y divide-[var(--border-subtle)]">
             {isDecoy ? (
               [
-                { symbol: 'QMS', name: 'QMS Network Token (Decoy)', qty: 125, usd: 230, color: '#16A878', isNative: true },
+                { symbol: 'QMS', name: 'QMS Network Token (Decoy)', qty: 125, usd: 230, color: '#22D3EE', isNative: true },
                 { symbol: 'USDC', name: 'USD Coin (Decoy)', qty: 188.4, usd: 188.4, color: '#2775CA', isNative: false },
               ].map((d) => (
                 <div key={d.symbol} className="px-5 py-3.5 flex items-center justify-between gap-3">
@@ -1091,7 +1091,7 @@ export const DashboardPage: React.FC = () => {
                         tx.riskLevel === 'high'
                           ? 'bg-[var(--danger-bg)] border-[var(--danger-border)] text-[var(--danger-text)]'
                           : incoming
-                          ? 'bg-[var(--accent-soft)] border-[#16A878]/25 text-[#16A878]'
+                          ? 'bg-[var(--accent-soft)] border-[#22D3EE]/25 text-[#22D3EE]'
                           : 'bg-[var(--bg-surface-subtle)] border-[var(--border-subtle)] text-[var(--text-secondary)]'
                       }`}
                     >
@@ -1117,7 +1117,7 @@ export const DashboardPage: React.FC = () => {
                     {tx.amount > 0 ? (
                       <div
                         className={`text-[13px] font-semibold tabular-nums ${
-                          incoming ? 'text-[#16A878]' : 'text-[var(--text-primary)]'
+                          incoming ? 'text-[#22D3EE]' : 'text-[var(--text-primary)]'
                         }`}
                       >
                         {settings.hideBalances
@@ -1216,7 +1216,7 @@ export const DashboardPage: React.FC = () => {
                     href={txExplorerUrl(selectedTx.txHash)}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 font-mono-num text-[#16A878] hover:underline"
+                    className="inline-flex items-center gap-1 font-mono-num text-[#22D3EE] hover:underline"
                   >
                     {shortenAddress(selectedTx.txHash, 10, 8)}
                     <ExternalLink className="w-3 h-3" />

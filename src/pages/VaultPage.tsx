@@ -444,7 +444,7 @@ export const VaultPage: React.FC = () => {
               type="checkbox"
               checked={ackLockTerms}
               onChange={(e) => setAckLockTerms(e.target.checked)}
-              className="mt-0.5 accent-[#16A878]"
+              className="mt-0.5 accent-[#22D3EE]"
             />
             <span>I understand these lock duration and withdrawal delay conditions.</span>
           </label>

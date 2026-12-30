@@ -21,7 +21,7 @@ export const INITIAL_TOKENS: TokenBalance[] = [
     priceUsd: 1.84,
     change24h: 2.1,
     decimals: 4,
-    accentColor: '#16A878',
+    accentColor: '#22D3EE',
     isNativeQms: true,
   },
   {

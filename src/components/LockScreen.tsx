@@ -40,7 +40,7 @@ export const LockScreen: React.FC = () => {
         </div>
         <Card padding="lg">
           <div className="flex flex-col items-center text-center mb-5">
-            <div className="w-12 h-12 rounded-[14px] bg-[var(--accent-soft)] border border-[#16A878]/25 flex items-center justify-center text-[#16A878] mb-3">
+            <div className="w-12 h-12 rounded-[14px] bg-[var(--accent-soft)] border border-[#22D3EE]/25 flex items-center justify-center text-[#22D3EE] mb-3">
               <Lock className="w-5 h-5" />
             </div>
             <h1 className="font-display text-lg font-bold text-[var(--text-primary)]">

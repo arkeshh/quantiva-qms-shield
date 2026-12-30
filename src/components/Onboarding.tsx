@@ -190,7 +190,7 @@ export const Onboarding: React.FC = () => {
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-[var(--bg-app)]">
       {/* Left Brand Showcase Panel */}
-      <div className="hidden lg:flex lg:w-[44%] xl:w-[42%] flex-col justify-between p-10 xl:p-14 border-r border-[var(--border-subtle)] bg-[#0C1D18] text-[#F5F7F5]">
+      <div className="hidden lg:flex lg:w-[44%] xl:w-[42%] flex-col justify-between p-10 xl:p-14 border-r border-[var(--border-subtle)] bg-[#090F1B] text-[#F1F5FB]">
         <div className="flex items-center justify-between">
           <div className="inline-flex items-center gap-3">
             <QuantivaMark size={40} />
@@ -215,19 +215,19 @@ export const Onboarding: React.FC = () => {
                   >
                     <path
                       d="M1 11C1 4.8 4.4 1.2 9.2 0.8C9.2 6.8 6 10.6 1 11Z"
-                      fill="#16A878"
+                      fill="#22D3EE"
                     />
                   </svg>
                 </span>
                 <span>va</span>
               </div>
-              <div className="text-[10px] tracking-[0.16em] uppercase text-[#89958E] mt-1">
+              <div className="text-[10px] tracking-[0.16em] uppercase text-[#8B9BB4] mt-1">
                 QMS Shield
               </div>
             </div>
           </div>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border border-[#244037] bg-[#142a23] text-[#B8F3D8]">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#16A878]" />
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border border-[#1A2742] bg-[#111C33] text-[#67E8F9]">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#22D3EE]" />
             QMS Testnet · 19480
           </span>
         </div>
@@ -238,9 +238,9 @@ export const Onboarding: React.FC = () => {
             <br />
             Your control.
             <br />
-            <span className="text-[#B8F3D8]">Your protection.</span>
+            <span className="text-[#67E8F9]">Your protection.</span>
           </h1>
-          <p className="mt-5 text-[14.5px] leading-relaxed text-[#9BA8A1]">
+          <p className="mt-5 text-[14.5px] leading-relaxed text-[#94A3B8]">
             Self-custody wallet built for QMS Testnet (Chain ID 19480). Keep daily funds separate
             from long-term reserves and review every transaction before signing.
           </p>
@@ -248,29 +248,29 @@ export const Onboarding: React.FC = () => {
           <div className="mt-8 space-y-3">
             {[
               {
-                icon: <Lock className="w-4 h-4 text-[#B8F3D8]" />,
+                icon: <Lock className="w-4 h-4 text-[#67E8F9]" />,
                 title: 'Encrypted local storage',
                 desc: 'AES-256-GCM + PBKDF2-SHA256 in the browser. No plaintext seeds.',
               },
               {
-                icon: <ShieldCheck className="w-4 h-4 text-[#B8F3D8]" />,
+                icon: <ShieldCheck className="w-4 h-4 text-[#67E8F9]" />,
                 title: 'Live QMS Testnet RPC',
                 desc: 'Direct connection to rpc.testnet.qms.finance, QMSScan, and faucet.',
               },
               {
-                icon: <Info className="w-4 h-4 text-[#B8F3D8]" />,
+                icon: <Info className="w-4 h-4 text-[#67E8F9]" />,
                 title: 'Standard EVM keys',
                 desc: 'BIP-39/44 derivation (m/44\'/60\'/0\'/0/0), compatible with MetaMask.',
               },
             ].map((item) => (
               <div
                 key={item.title}
-                className="flex items-start gap-3 p-3.5 rounded-[12px] border border-[#213B33] bg-[#10251F]"
+                className="flex items-start gap-3 p-3.5 rounded-[12px] border border-[#1A2742] bg-[#0D1526]"
               >
                 <div className="mt-0.5 shrink-0">{item.icon}</div>
                 <div>
                   <div className="text-[13px] font-semibold text-white">{item.title}</div>
-                  <div className="text-[12px] text-[#89958E] leading-relaxed mt-0.5">
+                  <div className="text-[12px] text-[#8B9BB4] leading-relaxed mt-0.5">
                     {item.desc}
                   </div>
                 </div>
@@ -279,7 +279,7 @@ export const Onboarding: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex items-center justify-between text-[11.5px] text-[#708078] border-t border-[#1C332B] pt-5">
+        <div className="flex items-center justify-between text-[11.5px] text-[#657692] border-t border-[#1A2742] pt-5">
           <span>QMS Testnet · Chain ID 19480</span>
           <span>Account signing: ECDSA</span>
         </div>
@@ -457,7 +457,7 @@ export const Onboarding: React.FC = () => {
                     type="button"
                     onClick={handleQuickPreview}
                     disabled={submitting}
-                    className="text-xs font-semibold text-[#16A878] hover:underline cursor-pointer disabled:opacity-50"
+                    className="text-xs font-semibold text-[#22D3EE] hover:underline cursor-pointer disabled:opacity-50"
                   >
                     Open Interactive Preview →
                   </button>
@@ -651,7 +651,7 @@ export const Onboarding: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleCopyPhrase}
-                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[#16A878] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[#22D3EE] hover:underline cursor-pointer"
                     >
                       <Copy className="w-3.5 h-3.5" /> Copy for offline vault
                     </button>
@@ -663,7 +663,7 @@ export const Onboarding: React.FC = () => {
                     type="checkbox"
                     checked={backupAcknowledged}
                     onChange={(e) => setBackupAcknowledged(e.target.checked)}
-                    className="mt-0.5 accent-[#16A878]"
+                    className="mt-0.5 accent-[#22D3EE]"
                   />
                   <span>
                     I understand anyone with these 12 words can control my wallet, and I have stored

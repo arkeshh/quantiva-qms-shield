@@ -41,7 +41,7 @@ const AddressQRCode: React.FC<{ address: string }> = ({ address }) => (
       size={176}
       level="M"
       bgColor="#FFFFFF"
-      fgColor="#10251F"
+      fgColor="#060A12"
       includeMargin={false}
     />
   </div>
@@ -401,7 +401,7 @@ export const TransferPage: React.FC = () => {
                     type="checkbox"
                     checked={isUnlimited}
                     onChange={(e) => setIsUnlimited(e.target.checked)}
-                    className="accent-[#16A878]"
+                    className="accent-[#22D3EE]"
                   />
                   Test an unlimited token approval warning
                 </label>
@@ -415,7 +415,7 @@ export const TransferPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={handlePasteAddress}
-                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[#16A878] hover:underline cursor-pointer"
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[#22D3EE] hover:underline cursor-pointer"
                   >
                     <ClipboardPaste className="w-3 h-3" /> Paste
                   </button>
@@ -480,7 +480,7 @@ export const TransferPage: React.FC = () => {
                         setAmount('125');
                         setError('');
                       }}
-                      className="px-2.5 py-1 rounded-full text-[11px] border border-[#16A878]/30 bg-[var(--accent-soft)] text-[var(--accent-text)] cursor-pointer hover:opacity-90"
+                      className="px-2.5 py-1 rounded-full text-[11px] border border-[#22D3EE]/30 bg-[var(--accent-soft)] text-[var(--accent-text)] cursor-pointer hover:opacity-90"
                     >
                       Low Risk · Trusted Address
                     </button>
@@ -536,7 +536,7 @@ export const TransferPage: React.FC = () => {
           <Card padding="lg" className="lg:col-span-5 flex flex-col justify-between space-y-4">
             <div className="space-y-4">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-[#16A878]" />
+                <ShieldCheck className="w-5 h-5 text-[#22D3EE]" />
                 <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
                   Pre-Sign Protection
                 </h2>
@@ -680,7 +680,7 @@ export const TransferPage: React.FC = () => {
                         href={res.explorerUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-[#16A878] hover:underline inline-flex items-center gap-1"
+                        className="text-[#22D3EE] hover:underline inline-flex items-center gap-1"
                       >
                         Confirmed <ExternalLink className="w-3 h-3" />
                       </a>
@@ -856,7 +856,7 @@ export const TransferPage: React.FC = () => {
               href={QMS_NETWORK_CONFIG.faucetUrl}
               target="_blank"
               rel="noreferrer"
-              className="h-10 px-4 rounded-[12px] text-xs font-semibold inline-flex items-center justify-center gap-1.5 bg-[var(--accent-soft)] text-[var(--accent-text)] border border-[#16A878]/30 hover:opacity-90 transition-opacity"
+              className="h-10 px-4 rounded-[12px] text-xs font-semibold inline-flex items-center justify-center gap-1.5 bg-[var(--accent-soft)] text-[var(--accent-text)] border border-[#22D3EE]/30 hover:opacity-90 transition-opacity"
             >
               <Droplets className="w-3.5 h-3.5" /> Official Testnet Faucet
             </a>
@@ -991,7 +991,7 @@ export const TransferPage: React.FC = () => {
               <ul className="grid grid-cols-1 gap-0.5">
                 {simulation.checksCompleted.map((c) => (
                   <li key={c} className="flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3 h-3 text-[#16A878] shrink-0" /> {c}
+                    <CheckCircle2 className="w-3 h-3 text-[#22D3EE] shrink-0" /> {c}
                   </li>
                 ))}
               </ul>
@@ -1000,7 +1000,7 @@ export const TransferPage: React.FC = () => {
             <NoticeBanner tone="info">{simulation.limitationsNote}</NoticeBanner>
 
             {isLiveQmsSend && (
-              <div className="surface-subtle p-3.5 space-y-2 border-[#16A878]/30">
+              <div className="surface-subtle p-3.5 space-y-2 border-[#22D3EE]/30">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-text)]">
                   <Lock className="w-3.5 h-3.5" /> Live QMS Testnet Signing (Chain ID 19480)
                 </div>

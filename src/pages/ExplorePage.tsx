@@ -79,7 +79,7 @@ export const ExplorePage: React.FC = () => {
       <NoticeBanner
         tone="info"
         title="Connection ≠ Signature ≠ Token Approval"
-        icon={<ShieldCheck className="w-4 h-4 text-[#16A878]" />}
+        icon={<ShieldCheck className="w-4 h-4 text-[#22D3EE]" />}
       >
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-1.5">
           <div>
@@ -100,7 +100,7 @@ export const ExplorePage: React.FC = () => {
       {/* Website & Contract Reputation Checker */}
       <Card>
         <div className="flex items-center gap-2 mb-3">
-          <Search className="w-4 h-4 text-[#16A878]" />
+          <Search className="w-4 h-4 text-[#22D3EE]" />
           <h2 className="font-display text-[15px] font-bold text-[var(--text-primary)]">
             Website & Contract Reputation Check
           </h2>
@@ -149,7 +149,7 @@ export const ExplorePage: React.FC = () => {
               type="checkbox"
               checked={showRevoked}
               onChange={(e) => setShowRevoked(e.target.checked)}
-              className="accent-[#16A878]"
+              className="accent-[#22D3EE]"
             />
             Show revoked
           </label>
@@ -157,7 +157,7 @@ export const ExplorePage: React.FC = () => {
 
         {visibleApprovals.length === 0 ? (
           <EmptyState
-            icon={<CheckCircle2 className="w-5 h-5 text-[#16A878]" />}
+            icon={<CheckCircle2 className="w-5 h-5 text-[#22D3EE]" />}
             title="No active token approvals"
             description="Your spending balance currently has no open allowances in this preview."
           />

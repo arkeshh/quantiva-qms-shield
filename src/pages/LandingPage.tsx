@@ -74,7 +74,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenWallet }) => {
                 icon={
                   <span
                     className={`w-1.5 h-1.5 rounded-full ${
-                      liveQms.connected ? 'bg-[#16A878]' : 'bg-[#89958E]'
+                      liveQms.connected ? 'bg-[#22D3EE]' : 'bg-[#8B9BB4]'
                     }`}
                   />
                 }
@@ -100,7 +100,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenWallet }) => {
               onClick={onOpenWallet}
               icon={<ArrowRight className="w-3.5 h-3.5" />}
             >
-              {vaultRecord ? 'Open wallet' : 'Launch wallet'}
+              {vaultRecord ? 'Open dashboard' : 'Launch platform'}
             </Button>
           </div>
         </div>
@@ -111,7 +111,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenWallet }) => {
         <section className="max-w-[1160px] mx-auto px-5 sm:px-8 pt-14 sm:pt-20 pb-16 sm:pb-20">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             <div className="lg:col-span-7 space-y-6">
-              <div className="inline-flex items-center gap-2 text-xs font-medium text-[var(--accent-text)] bg-[var(--accent-soft)] border border-[#16A878]/25 px-3 py-1 rounded-full">
+              <div className="inline-flex items-center gap-2 text-xs font-medium text-[var(--accent-text)] bg-[var(--accent-soft)] border border-[#22D3EE]/25 px-3 py-1 rounded-full">
                 <span>Native QMS Testnet wallet</span>
                 <span className="text-[var(--text-muted)]">·</span>
                 <span>Chain ID {QMS_NETWORK_CONFIG.chainId}</span>
@@ -149,6 +149,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenWallet }) => {
             {/* Live Network Telemetry Card */}
             <div className="lg:col-span-5">
               <Card padding="lg" className="border-[var(--border-strong)]">
+                <div className="panel-accent-line h-px -mx-6 -mt-6 mb-5" />
                 <div className="flex items-center justify-between gap-2 pb-4 border-b border-[var(--border-subtle)]">
                   <div className="flex items-center gap-2.5">
                     <QuantivaMark size={28} />
@@ -217,7 +218,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenWallet }) => {
                     href={QMS_NETWORK_CONFIG.faucetUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="font-medium text-[#16A878] hover:underline inline-flex items-center gap-1"
+                    className="font-medium text-[#22D3EE] hover:underline inline-flex items-center gap-1"
                   >
                     Testnet faucet <ExternalLink className="w-3 h-3" />
                   </a>
@@ -269,7 +270,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenWallet }) => {
                   onClick={() => setAttackMode('vault')}
                   className={`px-4 py-2 rounded-[9px] text-xs font-semibold cursor-pointer transition-colors ${
                     attackMode === 'vault'
-                      ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] border border-[#16A878]/30'
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] border border-[#22D3EE]/30'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
@@ -325,18 +326,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenWallet }) => {
                   },
                   {
                     step: 'T + 10 sec',
-                    icon: <Clock className="w-4 h-4 text-[#16A878]" />,
+                    icon: <Clock className="w-4 h-4 text-[#22D3EE]" />,
                     title: '48-hour exit delay starts',
                     body: 'An unauthorized vault withdrawal enters a cooling-off queue requiring optional guardian sign-off.',
                   },
                   {
                     step: 'T + 12 hr',
-                    icon: <ShieldCheck className="w-4 h-4 text-[#16A878]" />,
+                    icon: <ShieldCheck className="w-4 h-4 text-[#22D3EE]" />,
                     title: 'Cancel & freeze',
                     body: 'You cancel the queued withdrawal and trigger an emergency freeze before funds leave.',
                   },
                 ].map((item) => (
-                  <Card key={item.step} className="border-[#16A878]/30">
+                  <Card key={item.step} className="border-[#22D3EE]/30">
                     <div className="flex items-center justify-between text-xs font-mono-num text-[var(--accent-text)] mb-3">
                       <span>{item.step}</span>
                       {item.icon}
@@ -375,19 +376,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenWallet }) => {
             {[
               {
                 num: '01',
-                icon: <Lock className="w-5 h-5 text-[#16A878]" />,
+                icon: <Lock className="w-5 h-5 text-[#22D3EE]" />,
                 title: 'Encrypted local custody',
                 desc: 'Standard BIP-39/44 wallet generation encrypted with Web Crypto AES-256-GCM + PBKDF2-SHA256. Export and restore encrypted .json backups anytime.',
               },
               {
                 num: '02',
-                icon: <ShieldCheck className="w-5 h-5 text-[#16A878]" />,
+                icon: <ShieldCheck className="w-5 h-5 text-[#22D3EE]" />,
                 title: 'Pre-sign clarity',
                 desc: 'Balance-after-transfer preview, 25/50/75/Max presets, saved contacts, custom ERC-20 balance reader, multi-recipient batch send, and scannable QR receive.',
               },
               {
                 num: '03',
-                icon: <Cpu className="w-5 h-5 text-[#16A878]" />,
+                icon: <Cpu className="w-5 h-5 text-[#22D3EE]" />,
                 title: 'Clear crypto status',
                 desc: 'Distinguishes QMS Network’s hybrid ML-DSA-44 + Ed25519 finality from classical ECDSA account signing. No inflated security claims.',
               },

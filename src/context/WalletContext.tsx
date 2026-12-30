@@ -32,6 +32,7 @@ import {
 } from '../data/demoData';
 import type {
   ActivityEvent,
+  AppRoute,
   AuthMethod,
   ConnectedDApp,
   DeviceSession,
@@ -47,8 +48,26 @@ import type {
   TransactionSimulation,
   TrustedAddress,
   VaultLock,
+  WalletSectionTab,
   WalletSettings,
 } from '../types/wallet';
+
+const VALID_ROUTES: AppRoute[] = [
+  'landing',
+  'dashboard',
+  'wallet',
+  'sentinel',
+  'crypto-lab',
+  'developer',
+];
+
+function readRouteFromHash(): AppRoute {
+  if (typeof window === 'undefined') return 'landing';
+  const raw = window.location.hash.replace(/^#\/?/, '').trim().toLowerCase();
+  if (!raw) return 'landing';
+  if (VALID_ROUTES.includes(raw as AppRoute)) return raw as AppRoute;
+  return 'landing';
+}
 
 const SETTINGS_KEY = 'quantiva_qms_shield_settings_v1';
 const DEMO_STATE_KEY = 'quantiva_qms_shield_demo_state_v1';
@@ -116,7 +135,11 @@ const DEFAULT_SETTINGS: WalletSettings = {
 };
 
 interface WalletContextValue {
-  // Navigation
+  // Navigation & Hash Routing
+  route: AppRoute;
+  navigate: (route: AppRoute) => void;
+  walletTab: WalletSectionTab;
+  setWalletTab: (tab: WalletSectionTab) => void;
   showLanding: boolean;
   setShowLanding: (show: boolean) => void;
   activeTab: NavTab;
@@ -179,6 +202,7 @@ interface WalletContextValue {
   activeAlertsCount: number;
   activeUnlimitedApprovalsCount: number;
   walletHealthScore: number;
+  realHygieneScore: number;
   quantumReadinessScore: number;
 
   // Actions
@@ -238,9 +262,29 @@ function loadSettings(): WalletSettings {
 }
 
 export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [showLanding, setShowLanding] = useState(true);
+  const [route, setRoute] = useState<AppRoute>(() => readRouteFromHash());
+  const [walletTab, setWalletTab] = useState<WalletSectionTab>('overview');
   const [activeTab, setActiveTab] = useState<NavTab>('home');
   const [securitySubTab, setSecuritySubTab] = useState<SecuritySubTab>('guardian');
+
+  const navigate = (next: AppRoute) => {
+    setRoute(next);
+    if (typeof window !== 'undefined') {
+      const targetHash = next === 'landing' ? '#/' : `#/${next}`;
+      if (window.location.hash !== targetHash) {
+        window.location.hash = targetHash;
+      }
+    }
+  };
+
+  const showLanding = route === 'landing';
+  const setShowLanding = (show: boolean) => navigate(show ? 'landing' : 'dashboard');
+
+  useEffect(() => {
+    const onHashChange = () => setRoute(readRouteFromHash());
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
   const [networkMode, setNetworkMode] = useState<NetworkMode>('testnet');
   const [liveQms, setLiveQms] = useState<LiveQmsSnapshot>({
     connected: false,
@@ -344,7 +388,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', settings.theme === 'dark' ? '#10251F' : '#F5F7F5');
+      metaTheme.setAttribute('content', settings.theme === 'dark' ? '#060A12' : '#F4F7FB');
     }
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
   }, [settings]);
@@ -393,6 +437,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setVaultRecord(record);
     setIsLocked(false);
     setActiveTab('home');
+    navigate('dashboard');
     pushActivity(
       'wallet',
       'Encrypted wallet envelope initialized',
@@ -511,6 +556,17 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     alerts,
     dapps,
   ]);
+
+  // Strictly verifiable local/on-chain account hygiene score (no simulated alerts mixed in)
+  const realHygieneScore = useMemo(() => {
+    let score = 20;
+    if (vaultRecord) score += 20; // Real AES-256-GCM encrypted envelope
+    if (vaultRecord?.derivation === 'bip44-evm') score += 20; // Real BIP-44 EVM key sync
+    if (vaultRecord?.recoveryBackedUp) score += 20; // Recovery phrase backup confirmed
+    if (capabilities.webCryptoAvailable) score += 10; // Native browser Web Crypto
+    if (settings.safeMode) score += 10; // Safe Mode allowlist enabled
+    return Math.min(100, score);
+  }, [vaultRecord, capabilities.webCryptoAvailable, settings.safeMode]);
 
   // Deliberately honest readiness score: cannot reach 100% until PQ signing is live
   const quantumReadinessScore = useMemo(() => {
@@ -1074,6 +1130,10 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   return (
     <WalletContext.Provider
       value={{
+        route,
+        navigate,
+        walletTab,
+        setWalletTab,
         showLanding,
         setShowLanding,
         activeTab,
@@ -1114,6 +1174,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         activeAlertsCount,
         activeUnlimitedApprovalsCount,
         walletHealthScore,
+        realHygieneScore,
         quantumReadinessScore,
         simulateTransaction,
         executeSend,

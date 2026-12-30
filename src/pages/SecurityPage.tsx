@@ -170,7 +170,7 @@ export const SecurityPage: React.FC = () => {
               onClick={() => setSecuritySubTab(id)}
               className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer border ${
                 active
-                  ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] border-[#16A878]/30'
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] border-[#22D3EE]/30'
                   : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:text-[var(--text-primary)]'
               }`}
             >
@@ -187,7 +187,7 @@ export const SecurityPage: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <Card className="md:col-span-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-start gap-3.5">
-                <div className="w-11 h-11 rounded-[12px] bg-[var(--accent-soft)] border border-[#16A878]/25 flex items-center justify-center text-[#16A878] shrink-0">
+                <div className="w-11 h-11 rounded-[12px] bg-[var(--accent-soft)] border border-[#22D3EE]/25 flex items-center justify-center text-[#22D3EE] shrink-0">
                   <ShieldCheck className="w-5 h-5" />
                 </div>
                 <div>
@@ -387,7 +387,7 @@ export const SecurityPage: React.FC = () => {
           <Card padding="lg">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-2">
-                <Cpu className="w-4 h-4 text-[#16A878]" />
+                <Cpu className="w-4 h-4 text-[#22D3EE]" />
                 <h2 className="font-display text-[15px] font-bold text-[var(--text-primary)]">
                   Signature Scheme Comparison
                 </h2>
@@ -411,7 +411,7 @@ export const SecurityPage: React.FC = () => {
                   onClick={() => setSimAlgorithm(opt.id)}
                   className={`px-3.5 py-2.5 rounded-[12px] text-xs font-semibold border cursor-pointer transition-colors ${
                     simAlgorithm === opt.id
-                      ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] border-[#16A878]/35'
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] border-[#22D3EE]/35'
                       : 'bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] border-[var(--border-subtle)]'
                   }`}
                 >
@@ -533,7 +533,7 @@ export const SecurityPage: React.FC = () => {
                   className="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="flex items-start gap-3">
-                    <div className="w-9 h-9 rounded-[10px] bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] flex items-center justify-center text-[#16A878] shrink-0">
+                    <div className="w-9 h-9 rounded-[10px] bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] flex items-center justify-center text-[#22D3EE] shrink-0">
                       <UserCheck className="w-4 h-4" />
                     </div>
                     <div>
@@ -914,7 +914,7 @@ export const SecurityPage: React.FC = () => {
                 <div className="flex items-start gap-3">
                   <div className="mt-0.5 shrink-0">
                     {ev.status === 'ok' ? (
-                      <CheckCircle2 className="w-4 h-4 text-[#16A878]" />
+                      <CheckCircle2 className="w-4 h-4 text-[#22D3EE]" />
                     ) : ev.status === 'danger' ? (
                       <ShieldAlert className="w-4 h-4 text-[var(--danger-text)]" />
                     ) : (

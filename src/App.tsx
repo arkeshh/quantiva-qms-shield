@@ -4,22 +4,21 @@ import { AppShell } from './components/AppShell';
 import { LockScreen } from './components/LockScreen';
 import { Onboarding } from './components/Onboarding';
 import { LandingPage } from './pages/LandingPage';
-import { DashboardPage } from './pages/DashboardPage';
-import { VaultPage } from './pages/VaultPage';
-import { TransferPage } from './pages/TransferPage';
-import { ExplorePage } from './pages/ExplorePage';
-import { SecurityPage } from './pages/SecurityPage';
+import { SecurityDashboardPage } from './pages/SecurityDashboardPage';
+import { WalletHubPage } from './pages/WalletHubPage';
+import { SentinelPage } from './pages/SentinelPage';
+import { CryptoLabPage } from './pages/CryptoLabPage';
+import { DeveloperPage } from './pages/DeveloperPage';
 
 const WalletRouter: React.FC = () => {
-  const { showLanding, setShowLanding, vaultRecord, isLocked, activeTab, securitySubTab } =
-    useWallet();
+  const { route, navigate, vaultRecord, isLocked, walletTab, securitySubTab } = useWallet();
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, [showLanding, activeTab, securitySubTab, isLocked, vaultRecord?.walletId]);
+  }, [route, walletTab, securitySubTab, isLocked, vaultRecord?.walletId]);
 
-  if (showLanding) {
-    return <LandingPage onOpenWallet={() => setShowLanding(false)} />;
+  if (route === 'landing') {
+    return <LandingPage onOpenWallet={() => navigate('dashboard')} />;
   }
 
   if (!vaultRecord) {
@@ -32,11 +31,11 @@ const WalletRouter: React.FC = () => {
 
   return (
     <AppShell>
-      {activeTab === 'home' && <DashboardPage />}
-      {activeTab === 'vault' && <VaultPage />}
-      {activeTab === 'transfer' && <TransferPage />}
-      {activeTab === 'explore' && <ExplorePage />}
-      {activeTab === 'security' && <SecurityPage />}
+      {route === 'dashboard' && <SecurityDashboardPage />}
+      {route === 'wallet' && <WalletHubPage />}
+      {route === 'sentinel' && <SentinelPage />}
+      {route === 'crypto-lab' && <CryptoLabPage />}
+      {route === 'developer' && <DeveloperPage />}
     </AppShell>
   );
 };

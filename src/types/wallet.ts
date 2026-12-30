@@ -1,5 +1,9 @@
 export type NavTab = 'home' | 'vault' | 'transfer' | 'explore' | 'security';
 
+export type AppRoute = 'landing' | 'dashboard' | 'wallet' | 'sentinel' | 'crypto-lab' | 'developer';
+
+export type WalletSectionTab = 'overview' | 'send' | 'batch' | 'receive' | 'vault';
+
 export type NetworkMode = 'testnet' | 'demo';
 
 export type SecuritySubTab =
