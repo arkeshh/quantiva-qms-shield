@@ -1,0 +1,16 @@
+{
+  "name": "quantiva-contracts",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "test": "node test/run-vault-tests.mjs"
+  },
+  "devDependencies": {
+    "@ethereumjs/common": "^10.2.0",
+    "@ethereumjs/tx": "^10.2.0",
+    "@ethereumjs/util": "^10.2.0",
+    "@ethereumjs/vm": "^10.2.0",
+    "solc": "^0.8.39"
+  }
+}

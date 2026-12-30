@@ -24,6 +24,8 @@ interface RpcProbeResult {
   ok: boolean;
   result?: string;
   error?: string;
+  requestPayload: string;
+  responsePayload: string;
   ms: number;
 }
 
@@ -51,6 +53,7 @@ export const DeveloperPage: React.FC = () => {
     const out: RpcProbeResult[] = [];
 
     for (const method of methods) {
+      const requestPayload = JSON.stringify({ jsonrpc: '2.0', method, params: [], id: 1 });
       try {
         const { result, status, ms } = await fetchQmsJsonRpc<string>(method);
         if (method === 'eth_chainId' && result.toLowerCase() !== QMS_NETWORK_CONFIG.chainIdHex) {
@@ -59,6 +62,8 @@ export const DeveloperPage: React.FC = () => {
             ok: false,
             result,
             error: `Chain mismatch: expected ${QMS_NETWORK_CONFIG.chainIdHex}, got ${result}`,
+            requestPayload,
+            responsePayload: JSON.stringify({ jsonrpc: '2.0', id: 1, result }),
             ms,
           });
         } else {
@@ -66,14 +71,19 @@ export const DeveloperPage: React.FC = () => {
             method,
             ok: true,
             result: `${result} (HTTP ${status})`,
+            requestPayload,
+            responsePayload: JSON.stringify({ jsonrpc: '2.0', id: 1, result }),
             ms,
           });
         }
       } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Network error';
         out.push({
           method,
           ok: false,
-          error: err instanceof Error ? err.message : 'Network error',
+          error: msg,
+          requestPayload,
+          responsePayload: JSON.stringify({ error: msg }),
           ms: 0,
         });
       }
@@ -195,15 +205,21 @@ export const DeveloperPage: React.FC = () => {
             {probeResults.map((p) => (
               <div
                 key={p.method}
-                className="surface-subtle p-3 flex flex-wrap items-center justify-between gap-2 text-xs font-mono-num"
+                className="surface-subtle p-3 space-y-2 text-xs font-mono-num"
               >
-                <div className="flex items-center gap-2.5">
-                  <Badge tone={p.ok ? 'emerald' : 'danger'}>{p.ok ? '200 OK' : 'FAIL'}</Badge>
-                  <span className="text-[var(--text-primary)] font-semibold">{p.method}</span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <Badge tone={p.ok ? 'emerald' : 'danger'}>{p.ok ? '200 OK' : 'FAIL'}</Badge>
+                    <span className="text-[var(--text-primary)] font-semibold">{p.method}</span>
+                  </div>
+                  <div className="flex items-center gap-4 text-[var(--text-secondary)]">
+                    <span>{p.ok ? p.result : p.error}</span>
+                    <span className="text-[var(--text-muted)]">{p.ms} ms</span>
+                  </div>
                 </div>
-                <div className="flex items-center gap-4 text-[var(--text-secondary)]">
-                  <span>{p.ok ? p.result : p.error}</span>
-                  <span className="text-[var(--text-muted)]">{p.ms} ms</span>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] text-[var(--text-muted)]">
+                  <div className="truncate">REQ: {p.requestPayload}</div>
+                  <div className="truncate">RES: {p.responsePayload}</div>
                 </div>
               </div>
             ))}
@@ -252,7 +268,10 @@ export const DeveloperPage: React.FC = () => {
             intentional — addresses will be populated only after deployment and verification.
           </p>
           <div className="divide-y divide-[var(--border-subtle)]">
-            <KeyValueRow label="ProtectedVault.sol" value={<Badge tone="neutral">Not deployed</Badge>} />
+            <KeyValueRow
+              label="ProtectedVault.sol"
+              value={<Badge tone="cyan">Local Dev Only · Not Deployed</Badge>}
+            />
             <KeyValueRow label="GuardianModule.sol" value={<Badge tone="neutral">Not deployed</Badge>} />
             <KeyValueRow label="PQ Validator" value={<Badge tone="neutral">Not deployed</Badge>} />
           </div>
@@ -264,6 +283,79 @@ export const DeveloperPage: React.FC = () => {
           >
             Inspect repository on GitHub <ExternalLink className="w-3.5 h-3.5" />
           </a>
+        </Card>
+      </div>
+
+      {/* Integration Snippet */}
+      <Card padding="lg" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-[15px] font-bold text-[var(--text-primary)]">
+            ethers v6 Quick Integration
+          </h2>
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={<Copy className="w-3.5 h-3.5" />}
+            onClick={() =>
+              handleCopy(
+                'integration snippet',
+                `import { ethers } from 'ethers';\nconst provider = new ethers.JsonRpcProvider('${QMS_NETWORK_CONFIG.rpcUrl}', { chainId: ${QMS_NETWORK_CONFIG.chainId}, name: 'qms-testnet' });`
+              )
+            }
+          >
+            Copy Snippet
+          </Button>
+        </div>
+        <pre className="surface-subtle p-4 text-xs font-mono-num text-[var(--accent-cyan-text)] overflow-x-auto leading-relaxed">
+{`import { ethers } from 'ethers';
+
+const provider = new ethers.JsonRpcProvider(
+  '${QMS_NETWORK_CONFIG.rpcUrl}',
+  { chainId: ${QMS_NETWORK_CONFIG.chainId}, name: 'qms-testnet' }
+);
+const blockNumber = await provider.getBlockNumber();`}
+        </pre>
+      </Card>
+
+      {/* Error Codes & curl Example */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <Card padding="lg" className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display text-[15px] font-bold text-[var(--text-primary)]">
+              JSON-RPC curl Example
+            </h2>
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={<Copy className="w-3.5 h-3.5" />}
+              onClick={() =>
+                handleCopy(
+                  'curl snippet',
+                  `curl -s -X POST ${QMS_NETWORK_CONFIG.rpcUrl} -H "Content-Type: application/json" -d '{"jsonrpc":"2.0","method":"eth_chainId","params":[],"id":1}'`
+                )
+              }
+            >
+              Copy
+            </Button>
+          </div>
+          <pre className="surface-subtle p-3.5 text-[11px] font-mono-num text-[var(--text-secondary)] overflow-x-auto leading-relaxed">
+{`curl -s -X POST ${QMS_NETWORK_CONFIG.rpcUrl} \\
+  -H "Content-Type: application/json" \\
+  -d '{"jsonrpc":"2.0","method":"eth_chainId","params":[],"id":1}'`}
+          </pre>
+        </Card>
+
+        <Card padding="lg" className="space-y-2.5">
+          <h2 className="font-display text-[15px] font-bold text-[var(--text-primary)]">
+            Common RPC Error Reference
+          </h2>
+          <div className="divide-y divide-[var(--border-subtle)] text-xs">
+            <KeyValueRow label="-32700 / -32600" value="Malformed JSON-RPC request" />
+            <KeyValueRow label="-32602" value="Invalid method params / address" />
+            <KeyValueRow label="-32000" value="Execution reverted or rate limit" />
+            <KeyValueRow label="HTTP 429 / 503" value="Gateway throttle or node restart" />
+            <KeyValueRow label="Network Mismatch" value="RPC did not return 0x4c18 (19480)" />
+          </div>
         </Card>
       </div>
 

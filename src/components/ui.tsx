@@ -442,3 +442,21 @@ export const ScoreRing: React.FC<{
     </div>
   );
 };
+
+export const PageSkeleton: React.FC<{ label?: string }> = ({ label = 'Loading module' }) => (
+  <div className="space-y-4 animate-pulse" aria-busy="true" aria-label={label}>
+    <div className="flex items-center justify-between gap-4">
+      <div className="space-y-2">
+        <div className="h-6 w-44 rounded-[8px] bg-[var(--bg-surface-elevated)]" />
+        <div className="h-3.5 w-72 max-w-[70vw] rounded-[6px] bg-[var(--bg-surface-subtle)]" />
+      </div>
+      <div className="h-8 w-24 rounded-[9px] bg-[var(--bg-surface-elevated)]" />
+    </div>
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className="surface-subtle h-20" />
+      ))}
+    </div>
+    <div className="surface-card h-56" />
+  </div>
+);

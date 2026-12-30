@@ -1,4 +1,5 @@
 import { ethers } from 'ethers';
+import { getLifecycleLabel, type TxLifecycleStage } from './finality';
 
 /**
  * Official QMS Network Testnet (Testnet 2) Configuration
@@ -161,7 +162,11 @@ export function normalizeDecimalAmount(amount: string | number, decimals = 18): 
   if (!Number.isFinite(num) || num <= 0) {
     throw new Error('Invalid positive amount.');
   }
-  return num.toFixed(decimals).replace(/\.?0+$/, '');
+  const fixed = num.toFixed(decimals).replace(/\.?0+$/, '');
+  if (!fixed || Number(fixed) <= 0) {
+    throw new Error('Amount is below the smallest supported decimal unit.');
+  }
+  return fixed;
 }
 
 export function txExplorerUrl(txHash: string): string {
@@ -170,6 +175,95 @@ export function txExplorerUrl(txHash: string): string {
 
 export function addressExplorerUrl(address: string): string {
   return `${QMS_NETWORK_CONFIG.explorerUrl}/address/${address}`;
+}
+
+export type RpcErrorKind =
+  | 'timeout'
+  | 'http'
+  | 'rpc_error'
+  | 'network_mismatch'
+  | 'invalid_response'
+  | 'offline';
+
+export interface ClassifiedRpcError {
+  kind: RpcErrorKind;
+  message: string;
+  hint: string;
+}
+
+export function classifyRpcError(err: unknown): ClassifiedRpcError {
+  const message = err instanceof Error ? err.message : String(err ?? 'Unknown RPC error');
+  const lower = message.toLowerCase();
+  if (lower.includes('network mismatch')) {
+    return {
+      kind: 'network_mismatch',
+      message,
+      hint: 'Verify RPC endpoint points exclusively to QMS Testnet (Chain ID 19480 / 0x4c18).',
+    };
+  }
+  if (lower.includes('timed out') || lower.includes('abort')) {
+    return {
+      kind: 'timeout',
+      message,
+      hint: 'RPC endpoint did not respond within the timeout window. Retry shortly.',
+    };
+  }
+  if (lower.includes('http ')) {
+    return {
+      kind: 'http',
+      message,
+      hint: 'HTTP error from RPC gateway (rate limit, maintenance, or proxy issue).',
+    };
+  }
+  if (lower.includes('empty result') || lower.includes('json')) {
+    return {
+      kind: 'invalid_response',
+      message,
+      hint: 'RPC returned malformed or empty data instead of a valid JSON-RPC envelope.',
+    };
+  }
+  if (lower.includes('rpc error') || lower.includes('execution reverted')) {
+    return {
+      kind: 'rpc_error',
+      message,
+      hint: 'Node rejected the JSON-RPC call or contract execution reverted.',
+    };
+  }
+  return {
+    kind: 'offline',
+    message,
+    hint: 'Check internet connectivity, CORS policy, or RPC availability.',
+  };
+}
+
+/**
+ * Bounded exponential-backoff wrapper for SAFE READ-ONLY JSON-RPC calls only.
+ * Never use this to auto-retry transaction broadcasts (`eth_sendRawTransaction`).
+ */
+export async function fetchQmsJsonRpcWithRetry<T = string>(
+  method: string,
+  params: unknown[] = [],
+  maxAttempts = 2,
+  timeoutMs = RPC_TIMEOUT_MS
+): Promise<{ result: T; status: number; ms: number; attempts: number }> {
+  let lastErr: unknown;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      const res = await fetchQmsJsonRpc<T>(method, params, timeoutMs);
+      return { ...res, attempts: attempt };
+    } catch (err) {
+      lastErr = err;
+      const classified = classifyRpcError(err);
+      if (classified.kind === 'network_mismatch' || classified.kind === 'rpc_error') {
+        throw err;
+      }
+      if (attempt < maxAttempts) {
+        const delayMs = 250 * 2 ** (attempt - 1);
+        await new Promise((r) => window.setTimeout(r, delayMs));
+      }
+    }
+  }
+  throw lastErr;
 }
 
 export interface LiveQmsSnapshot {
@@ -182,6 +276,8 @@ export interface LiveQmsSnapshot {
   txCount: number;
   latencyMs: number | null;
   lastUpdated: string;
+  lastSuccessAt?: string;
+  freshness?: 'live' | 'cached' | 'unavailable';
   error?: string;
 }
 
@@ -208,6 +304,7 @@ export async function fetchQmsLiveSnapshot(address: string): Promise<LiveQmsSnap
     const gasPriceGwei = ethers.formatUnits(gasWei, 'gwei');
     const balanceFormatted = Number(ethers.formatEther(balanceWei));
 
+    const nowIso = new Date().toISOString();
     return {
       connected: true,
       chainId: QMS_NETWORK_CONFIG.chainId,
@@ -217,7 +314,9 @@ export async function fetchQmsLiveSnapshot(address: string): Promise<LiveQmsSnap
       balanceQms: Number.isFinite(balanceFormatted) ? balanceFormatted : 0,
       txCount,
       latencyMs,
-      lastUpdated: new Date().toISOString(),
+      lastUpdated: nowIso,
+      lastSuccessAt: nowIso,
+      freshness: 'live',
     };
   } catch (err) {
     return {
@@ -230,6 +329,7 @@ export async function fetchQmsLiveSnapshot(address: string): Promise<LiveQmsSnap
       txCount: 0,
       latencyMs: null,
       lastUpdated: new Date().toISOString(),
+      freshness: 'unavailable',
       error: err instanceof Error ? err.message : 'Unable to reach QMS Testnet RPC.',
     };
   }
@@ -280,7 +380,69 @@ const MINIMAL_ERC20_ABI = [
   'function symbol() view returns (string)',
   'function decimals() view returns (uint8)',
   'function balanceOf(address owner) view returns (uint256)',
+  'function allowance(address owner, address spender) view returns (uint256)',
 ];
+
+export interface LiveAllowanceResult {
+  tokenAddress: string;
+  ownerAddress: string;
+  spenderAddress: string;
+  symbol: string;
+  decimals: number;
+  allowanceRaw: string;
+  allowanceFormatted: string;
+  isUnlimited: boolean;
+  checkedAt: string;
+  source: 'live_rpc';
+}
+
+const UNLIMITED_ALLOWANCE_THRESHOLD = (1n << 255n);
+
+/**
+ * Reads a real live ERC-20 allowance(owner, spender) directly from QMS Testnet (19480).
+ * Read-only — never broadcasts a transaction or fakes revocation.
+ */
+export async function readErc20Allowance(
+  tokenAddress: string,
+  ownerAddress: string,
+  spenderAddress: string
+): Promise<LiveAllowanceResult> {
+  await verifyQmsChainId();
+  const provider = getQmsProvider();
+  const cleanToken = ethers.getAddress(tokenAddress.trim().toLowerCase());
+  const cleanOwner = ethers.getAddress(ownerAddress.trim().toLowerCase());
+  const cleanSpender = ethers.getAddress(spenderAddress.trim().toLowerCase());
+  const contract = new ethers.Contract(cleanToken, MINIMAL_ERC20_ABI, provider);
+
+  const [symbol, decimalsRaw, allowanceRaw] = await withTimeout(
+    Promise.all([
+      contract.symbol().catch(() => 'TOKEN') as Promise<string>,
+      contract.decimals().catch(() => 18) as Promise<bigint | number>,
+      contract.allowance(cleanOwner, cleanSpender) as Promise<bigint>,
+    ]),
+    RPC_TIMEOUT_MS,
+    'ERC-20 allowance read'
+  );
+
+  const decimals = Number(decimalsRaw);
+  const safeDecimals = Number.isFinite(decimals) ? decimals : 18;
+  const isUnlimited = allowanceRaw >= UNLIMITED_ALLOWANCE_THRESHOLD;
+
+  return {
+    tokenAddress: cleanToken,
+    ownerAddress: cleanOwner,
+    spenderAddress: cleanSpender,
+    symbol: symbol || 'TOKEN',
+    decimals: safeDecimals,
+    allowanceRaw: allowanceRaw.toString(),
+    allowanceFormatted: isUnlimited
+      ? 'Unlimited (uint256 max-like)'
+      : ethers.formatUnits(allowanceRaw, safeDecimals),
+    isUnlimited,
+    checkedAt: new Date().toISOString(),
+    source: 'live_rpc',
+  };
+}
 
 /**
  * Reads live ERC-20 token metadata and balance from QMS Testnet (Chain ID 19480).
@@ -321,17 +483,47 @@ export async function readErc20TokenInfo(
   };
 }
 
+export class TransactionFailureError extends Error {
+  txHash?: string;
+  explorerUrl?: string;
+  blockNumber?: number | null;
+  gasUsedQms?: number;
+  isPending?: boolean;
+
+  constructor(
+    message: string,
+    details?: {
+      txHash?: string;
+      explorerUrl?: string;
+      blockNumber?: number | null;
+      gasUsedQms?: number;
+      isPending?: boolean;
+    }
+  ) {
+    super(message);
+    this.name = 'TransactionFailureError';
+    this.txHash = details?.txHash;
+    this.explorerUrl = details?.explorerUrl;
+    this.blockNumber = details?.blockNumber;
+    this.gasUsedQms = details?.gasUsedQms;
+    this.isPending = details?.isPending;
+  }
+}
+
 export interface LiveSendResult {
   txHash: string;
   explorerUrl: string;
   blockNumber: number | null;
   gasUsedQms: number;
+  lifecycleStage?: TxLifecycleStage;
+  finalityNote?: string;
 }
 
 /**
  * Signs and broadcasts a real native QMS transfer on QMS Testnet (Chain ID 19480).
- * Verifies live Chain ID before signing. Note: wait(1) confirms EVM 1-block inclusion,
- * not independent verification of QMS hybrid ML-DSA-44 + Ed25519 finality.
+ * Verifies live Chain ID before signing and requires a successful receipt (status === 1).
+ * Note: wait(1) confirms EVM 1-block inclusion, not independent verification of
+ * QMS hybrid ML-DSA-44 + Ed25519 finality.
  */
 export async function sendLiveQmsTransfer(params: {
   mnemonic: string;
@@ -354,7 +546,11 @@ export async function sendLiveQmsTransfer(params: {
   }
 
   const cleanTo = ethers.getAddress(params.to.trim().toLowerCase());
-  const value = ethers.parseEther(normalizeDecimalAmount(params.amountQms));
+  const normalizedAmount = normalizeDecimalAmount(params.amountQms);
+  const value = ethers.parseEther(normalizedAmount);
+  if (value <= 0n) {
+    throw new Error('Transfer amount must be greater than zero.');
+  }
 
   const txResponse = await withTimeout(
     wallet.sendTransaction({
@@ -365,14 +561,40 @@ export async function sendLiveQmsTransfer(params: {
     'Transaction broadcast'
   );
 
-  const receipt = await withTimeout(txResponse.wait(1), 60_000, 'Block inclusion confirmation');
-  const gasUsed = receipt ? receipt.gasUsed * receipt.gasPrice : 0n;
+  const explorerUrl = txExplorerUrl(txResponse.hash);
+  let receipt: ethers.TransactionReceipt | null;
+  try {
+    receipt = await withTimeout(txResponse.wait(1), 60_000, 'Block inclusion confirmation');
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Confirmation interrupted.';
+    throw new TransactionFailureError(
+      `${msg} Transaction hash ${txResponse.hash} may still be pending — verify on QMSScan before retrying.`,
+      { txHash: txResponse.hash, explorerUrl, blockNumber: null, gasUsedQms: 0, isPending: true }
+    );
+  }
+  if (!receipt) {
+    throw new TransactionFailureError(
+      'Transaction was broadcast, but no confirmation receipt was returned. Verify status on QMSScan before retrying.',
+      { txHash: txResponse.hash, explorerUrl, blockNumber: null, gasUsedQms: 0, isPending: true }
+    );
+  }
+
+  const gasUsed = receipt.gasUsed * receipt.gasPrice;
+  const gasUsedQms = Number(ethers.formatEther(gasUsed));
+  if (receipt.status !== 1) {
+    throw new TransactionFailureError(
+      `Transaction reverted on-chain (Block #${receipt.blockNumber}).`,
+      { txHash: txResponse.hash, explorerUrl, blockNumber: receipt.blockNumber, gasUsedQms }
+    );
+  }
 
   return {
     txHash: txResponse.hash,
-    explorerUrl: txExplorerUrl(txResponse.hash),
-    blockNumber: receipt?.blockNumber ?? null,
-    gasUsedQms: Number(ethers.formatEther(gasUsed)),
+    explorerUrl,
+    blockNumber: receipt.blockNumber,
+    gasUsedQms,
+    lifecycleStage: 'included',
+    finalityNote: getLifecycleLabel('included'),
   };
 }
 

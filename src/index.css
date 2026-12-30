@@ -152,6 +152,30 @@ body {
   border-radius: 10px;
 }
 
+/* Restrained Swiss architectural grid for public hero backdrop only */
+.swiss-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(139, 155, 180, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(139, 155, 180, 0.06) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.dark .swiss-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(34, 211, 238, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(34, 211, 238, 0.035) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.hero-radial-wash {
+  background: radial-gradient(
+    ellipse 60% 45% at 50% 0%,
+    rgba(34, 211, 238, 0.08),
+    rgba(59, 130, 246, 0.04) 45%,
+    transparent 75%
+  );
+}
+
 /* Very restrained top-edge ambient hairline for hero/primary panel only */
 .panel-accent-line {
   background-image: linear-gradient(

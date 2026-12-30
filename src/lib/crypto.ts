@@ -181,7 +181,11 @@ export function loadEncryptedVault(): EncryptedVaultRecord | null {
     const parsed = JSON.parse(raw) as EncryptedVaultRecord;
     if (
       parsed?.version !== 1 ||
+      !parsed?.displayAddress ||
       !parsed?.cipher?.ciphertextB64 ||
+      typeof parsed.cipher.saltB64 !== 'string' ||
+      typeof parsed.cipher.ivB64 !== 'string' ||
+      typeof parsed.cipher.ciphertextB64 !== 'string' ||
       parsed.cipher.alg !== 'AES-GCM' ||
       parsed.cipher.kdf !== 'PBKDF2-SHA256'
     ) {
@@ -235,6 +239,74 @@ export function importEncryptedVaultJson(rawJson: string): EncryptedVaultRecord 
   };
   localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
   return normalized;
+}
+
+export function isLegacyVault(record: EncryptedVaultRecord | null | undefined): boolean {
+  if (!record?.cipher) return false;
+  return (
+    typeof record.cipher.iterations === 'number' &&
+    record.cipher.iterations < PBKDF2_ITERATIONS
+  );
+}
+
+/**
+ * Safely migrates a legacy encrypted vault (e.g. 150,000 PBKDF2 iterations) to the
+ * current KDF parameter (600,000 iterations) WITHOUT destroying the old envelope
+ * if decryption, identity verification, or re-encryption validation fails.
+ */
+export async function migrateLegacyVault(
+  record: EncryptedVaultRecord,
+  passcode: string
+): Promise<{ migrated: boolean; record: EncryptedVaultRecord }> {
+  if (!isLegacyVault(record)) {
+    return { migrated: false, record };
+  }
+
+  // 1. Decrypt existing envelope with user-supplied passcode
+  const secret = await decryptVaultSecret(record, passcode);
+
+  // 2. Verify recovered wallet identity for standard BIP-44 vaults
+  if (record.derivation === 'bip44-evm') {
+    const derived = await derivePreviewAddress(secret);
+    if (derived.toLowerCase() !== record.displayAddress.toLowerCase()) {
+      throw new Error(
+        'Identity verification failed during migration: recovered address does not match stored address. Original vault preserved.'
+      );
+    }
+  }
+
+  // 3. Re-encrypt with fresh random salt/IV and current PBKDF2_ITERATIONS (600k)
+  const enc = new TextEncoder();
+  const newSalt = crypto.getRandomValues(new Uint8Array(16));
+  const newIv = crypto.getRandomValues(new Uint8Array(12));
+  const newKey = await deriveEncryptionKey(passcode, newSalt, PBKDF2_ITERATIONS);
+  const newCiphertext = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv: toArrayBuffer(newIv) },
+    newKey,
+    enc.encode(secret)
+  );
+
+  const upgraded: EncryptedVaultRecord = {
+    ...record,
+    cipher: {
+      alg: 'AES-GCM',
+      kdf: 'PBKDF2-SHA256',
+      iterations: PBKDF2_ITERATIONS,
+      saltB64: toBase64(newSalt),
+      ivB64: toBase64(newIv),
+      ciphertextB64: toBase64(new Uint8Array(newCiphertext)),
+    },
+  };
+
+  // 4. Validate new envelope by decrypting before replacing localStorage
+  const roundTrip = await decryptVaultSecret(upgraded, passcode);
+  if (roundTrip !== secret) {
+    throw new Error('Migrated vault failed round-trip validation. Original vault preserved.');
+  }
+
+  // 5. Atomically persist only after all checks succeed
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(upgraded));
+  return { migrated: true, record: upgraded };
 }
 
 export function clearEncryptedVault(): void {

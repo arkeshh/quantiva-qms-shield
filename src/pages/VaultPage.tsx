@@ -149,6 +149,14 @@ export const VaultPage: React.FC = () => {
         }
       />
 
+      {/* Honest Local Preview Disclosure */}
+      <NoticeBanner tone="warn" title="Local State Simulation — Not On-Chain Enforcement">
+        Time-locks, withdrawal cooling-off delays, cancellation, guardian co-approvals, and vault
+        freezes below run strictly in <strong>local browser state</strong> to preview the intended
+        Protected Vault workflow. No <code>ProtectedVault.sol</code> smart contract is deployed on
+        QMS Testnet (Chain ID 19480) yet.
+      </NoticeBanner>
+
       {/* Separate Balances Row */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card>

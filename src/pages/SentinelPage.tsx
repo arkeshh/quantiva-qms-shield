@@ -267,10 +267,19 @@ export const SentinelPage: React.FC = () => {
                   label="Safe Mode"
                 />
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-[var(--border-subtle)]">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-[var(--border-subtle)]">
                 <Input
                   type="number"
-                  label="Daily Limit (USD policy)"
+                  step="any"
+                  label="Daily Limit (QMS Testnet)"
+                  value={settings.dailySpendingLimitQms}
+                  onChange={(e) =>
+                    updateSettings({ dailySpendingLimitQms: Math.max(0, Number(e.target.value)) })
+                  }
+                />
+                <Input
+                  type="number"
+                  label="Daily Limit (Demo USD)"
                   value={settings.dailySpendingLimitUsd}
                   onChange={(e) =>
                     updateSettings({ dailySpendingLimitUsd: Math.max(0, Number(e.target.value)) })

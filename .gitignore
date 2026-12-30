@@ -1,5 +1,6 @@
 # Dependencies
 node_modules/
+contracts/node_modules/
 
 # Build output
 dist/
@@ -24,3 +25,8 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+
+# Playwright artifacts
+e2e-artifacts/
+test-results/
+playwright-report/

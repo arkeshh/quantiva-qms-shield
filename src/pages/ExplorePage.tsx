@@ -11,7 +11,8 @@ import {
   Unlink,
 } from 'lucide-react';
 import { useWallet } from '../context/WalletContext';
-import { KNOWN_CONTRACT_ADDRESSES, KNOWN_SCAM_ADDRESSES } from '../data/demoData';
+import { evaluateTargetReputation, type ReputationAssessment } from '../lib/reputation';
+import { readErc20Allowance, type LiveAllowanceResult } from '../lib/network';
 import { shortenAddress } from '../lib/crypto';
 import {
   Badge,
@@ -24,46 +25,42 @@ import {
 } from '../components/ui';
 
 export const ExplorePage: React.FC = () => {
-  const { dapps, approvals, disconnectDApp, toggleDAppTrusted, revokeApproval } = useWallet();
+  const { dapps, approvals, disconnectDApp, toggleDAppTrusted, revokeApproval, vaultRecord, liveQms } =
+    useWallet();
   const [checkerQuery, setCheckerQuery] = useState('');
-  const [checkerResult, setCheckerResult] = useState<{
-    status: 'verified' | 'flagged' | 'unknown';
-    title: string;
-    detail: string;
-  } | null>(null);
+  const [checkerResult, setCheckerResult] = useState<ReputationAssessment | null>(null);
   const [showRevoked, setShowRevoked] = useState(false);
+
+  // Real live ERC-20 allowance(owner, spender) inspector
+  const [allowToken, setAllowToken] = useState('');
+  const [allowSpender, setAllowSpender] = useState('');
+  const [allowLoading, setAllowLoading] = useState(false);
+  const [allowError, setAllowError] = useState('');
+  const [allowResult, setAllowResult] = useState<LiveAllowanceResult | null>(null);
 
   const visibleApprovals = approvals.filter((a) => (showRevoked ? true : a.status === 'active'));
 
   const handleCheckReputation = (e: React.FormEvent) => {
     e.preventDefault();
-    const q = checkerQuery.trim().toLowerCase();
-    if (!q) return;
+    setCheckerResult(evaluateTargetReputation(checkerQuery, liveQms.chainId));
+  };
 
-    if (KNOWN_SCAM_ADDRESSES.has(q) || q.includes('claim-bonus') || q.includes('airdrop-free')) {
-      setCheckerResult({
-        status: 'flagged',
-        title: 'Flagged in sample threat dataset',
-        detail:
-          'This domain or contract matches a known demo warning entry. Avoid connecting or granting token approvals.',
-      });
-    } else if (
-      KNOWN_CONTRACT_ADDRESSES[q]?.verified ||
-      q.includes('stake.qms-preview.local')
-    ) {
-      setCheckerResult({
-        status: 'verified',
-        title: 'Verified sample entry',
-        detail:
-          'Matches a sample verified protocol in the local preview registry. Always double-check live URLs before mainnet use.',
-      });
-    } else {
-      setCheckerResult({
-        status: 'unknown',
-        title: 'Not found in local preview registry',
-        detail:
-          'Unknown does NOT mean safe. Live domain reputation and contract audit feeds are not yet connected.',
-      });
+  const handleReadAllowance = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!vaultRecord) {
+      setAllowError('Open or create a wallet to inspect live allowances.');
+      return;
+    }
+    setAllowError('');
+    setAllowResult(null);
+    setAllowLoading(true);
+    try {
+      const res = await readErc20Allowance(allowToken, vaultRecord.displayAddress, allowSpender);
+      setAllowResult(res);
+    } catch (err) {
+      setAllowError(err instanceof Error ? err.message : 'Unable to read ERC-20 allowance.');
+    } finally {
+      setAllowLoading(false);
     }
   };
 
@@ -117,19 +114,117 @@ export const ExplorePage: React.FC = () => {
           </Button>
         </form>
         {checkerResult && (
-          <NoticeBanner
-            className="mt-3"
-            tone={
-              checkerResult.status === 'flagged'
-                ? 'danger'
-                : checkerResult.status === 'verified'
-                ? 'emerald'
-                : 'warn'
-            }
-            title={checkerResult.title}
-          >
-            {checkerResult.detail}
-          </NoticeBanner>
+          <div className="mt-3 space-y-2.5">
+            <NoticeBanner
+              tone={
+                checkerResult.overall === 'flagged' || checkerResult.overall === 'invalid'
+                  ? 'danger'
+                  : checkerResult.overall === 'verified_sample'
+                  ? 'emerald'
+                  : 'warn'
+              }
+              title={checkerResult.title}
+            >
+              {checkerResult.summary}
+            </NoticeBanner>
+            {checkerResult.signals.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {checkerResult.signals.map((sig) => (
+                  <div
+                    key={sig.id}
+                    className="surface-subtle px-3 py-2 flex items-start justify-between gap-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-semibold text-[var(--text-primary)]">{sig.label}</div>
+                      <div className="text-[11px] text-[var(--text-secondary)] break-all">
+                        {sig.detail}
+                      </div>
+                    </div>
+                    <Badge
+                      tone={
+                        sig.status === 'pass'
+                          ? 'emerald'
+                          : sig.status === 'fail'
+                          ? 'danger'
+                          : sig.status === 'warn'
+                          ? 'warn'
+                          : 'neutral'
+                      }
+                    >
+                      {sig.status}
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </Card>
+
+      {/* Live On-Chain ERC-20 Allowance Inspector */}
+      <Card className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-[15px] font-bold text-[var(--text-primary)]">
+              Live ERC-20 Allowance Inspector
+            </h2>
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+              Calls <code>allowance(owner, spender)</code> directly on QMS Testnet (Chain ID 19480).
+              Read-only — on-chain revocation (<code>approve(spender, 0)</code>) is not yet implemented.
+            </p>
+          </div>
+          <Badge tone="emerald">Live RPC</Badge>
+        </div>
+
+        <form onSubmit={handleReadAllowance} className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+          <div className="md:col-span-5">
+            <Input
+              placeholder="ERC-20 Token Address (0x...)"
+              value={allowToken}
+              onChange={(e) => {
+                setAllowToken(e.target.value);
+                setAllowError('');
+              }}
+              className="font-mono-num text-xs"
+            />
+          </div>
+          <div className="md:col-span-5">
+            <Input
+              placeholder="Spender Contract Address (0x...)"
+              value={allowSpender}
+              onChange={(e) => {
+                setAllowSpender(e.target.value);
+                setAllowError('');
+              }}
+              className="font-mono-num text-xs"
+            />
+          </div>
+          <div className="md:col-span-2">
+            <Button type="submit" fullWidth loading={allowLoading} className="h-10">
+              Inspect
+            </Button>
+          </div>
+        </form>
+
+        {allowError && <NoticeBanner tone="danger">{allowError}</NoticeBanner>}
+        {allowResult && (
+          <div className="surface-subtle p-3.5 text-xs space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold text-[var(--text-primary)]">
+                {allowResult.symbol} Allowance
+              </span>
+              <Badge tone={allowResult.isUnlimited ? 'danger' : 'emerald'}>
+                {allowResult.allowanceFormatted}
+              </Badge>
+            </div>
+            <div className="font-mono-num text-[11px] text-[var(--text-secondary)] break-all">
+              Token: {allowResult.tokenAddress} · Spender: {allowResult.spenderAddress}
+            </div>
+            <div className="text-[11px] text-[var(--text-muted)]">
+              Source: live_rpc · Checked {new Date(allowResult.checkedAt).toLocaleTimeString()} · Raw:{' '}
+              {allowResult.allowanceRaw}
+            </div>
+          </div>
         )}
       </Card>
 
@@ -138,10 +233,11 @@ export const ExplorePage: React.FC = () => {
         <div className="px-5 py-4 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-[15px] font-bold text-[var(--text-primary)]">
-              Token Approvals
+              Sample Token Approvals (Simulated State)
             </h2>
             <p className="text-[11.5px] text-[var(--text-secondary)]">
-              Revoking an allowance stops a contract from spending future tokens from your spending balance.
+              Local UI demonstration only — clicking Revoke here updates React state and does NOT
+              send an on-chain <code>approve(spender, 0)</code> transaction.
             </p>
           </div>
           <label className="inline-flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
@@ -201,7 +297,7 @@ export const ExplorePage: React.FC = () => {
                     icon={<Trash2 className="w-3.5 h-3.5" />}
                     onClick={() => revokeApproval(ap.id)}
                   >
-                    Revoke
+                    Simulate Revoke
                   </Button>
                 )}
               </div>

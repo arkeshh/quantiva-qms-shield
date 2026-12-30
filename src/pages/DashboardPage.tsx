@@ -1162,7 +1162,11 @@ export const DashboardPage: React.FC = () => {
         subtitle={
           selectedTx?.isDemo
             ? 'Local sample record — not broadcast on-chain.'
-            : 'Confirmed on QMS Testnet (Chain ID 19480).'
+            : selectedTx?.status === 'failed'
+            ? 'Failed / reverted on QMS Testnet (Chain ID 19480).'
+            : selectedTx?.status === 'pending'
+            ? 'Submitted — awaiting block inclusion on QMS Testnet (19480).'
+            : 'Included in Block (19480) — Finality Not Independently Verified.'
         }
       >
         {selectedTx && (

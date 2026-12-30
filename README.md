@@ -2,29 +2,21 @@
 
 **Your assets. Your control. Your protection.**
 
-A security-first, responsive crypto wallet interface designed for the QMS ecosystem, built with the **Emerald Noir** design system (`#10251F`, `#16A878`, `#B8F3D8`, `#F5F7F5`, `#252D2A`, `#89958E`).
+A security-first QMS Testnet wallet, policy engine, and developer platform built with the **Midnight Obsidian** design system (`#060A12`, `#090F1B`, `#0D1526`, `#22D3EE`, `#3B82F6`, `#8B5CF6`) and self-hosted typography (`Plus Jakarta Sans`, `Inter`, `JetBrains Mono`).
+
+> **Important Disclosure:** Quantiva is a **QMS Testnet developer prototype / release candidate**. It is **not independently audited**, **not certified for mainnet value**, and **user accounts are not post-quantum safe today** (EOAs sign with classical ECDSA `secp256k1`).
 
 ---
 
-## Features
+## 1. Two Separate Experiences
 
-- **Onboarding & Secure Local Vault:** Create new wallet (real BIP-39 12-word generation & 2-word verification challenge), import existing wallet (BIP-39 checksum validation), Google/Apple account-discovery preview (with explicit notice that social sign-in never directly protects private keys), and real browser WebAuthn / platform biometric capability detection.
-- **Dashboard (`Home`):** Total balance with hide/show toggle, QMS balance pill, Spending vs. Protected Vault allocation, 30-day trend chart, Wallet Health Score, and recent activity inspector.
-- **Protected Vault (`Vault`):** Separate spending and protected reserves, custom lock duration, withdrawal cooling-off delay, cancellation during delay, simulated guardian approval, emergency freeze, and lock history.
-- **Transfer & Transaction Intelligence (`Transfer`):** Send/simulate transfers and token approvals with pre-sign risk labels (`Low Risk`, `Caution`, `High Risk`), plain-language explanations, gas estimates, and a real scannable SVG QR code on the Receive tab.
-- **DApp Security Center (`Explore`):** Connection ≠ Signature ≠ Approval education, website/contract reputation checker, connected DApps management, and token approval revocation.
-- **Security Center (`Security`):**
-  - **QMS Guardian:** Sample alerts, triage, auto-freeze rule, panic button, and explicit monitoring limitations.
-  - **Quantum Security Center:** Honest readiness score (capped until live PQ signing exists), upgrade roadmap, and educational Quantum Threat Simulator.
-  - **Recovery & Identity:** Trusted guardians, recovery delay, device/session management, and recovery simulation.
-  - **Controls & Scope:** Safe Mode allowlist, daily spending limit, default withdrawal delay, experimental Decoy Vault simulation toggle, and Implementation Status Matrix.
-  - **Timeline:** Filterable wallet and security activity log.
+1. **Main Website (`#/`)** — Editorial showcase with live read-only QMS Testnet telemetry, interactive product preview console, 4-layer architecture pipeline, 5-module overview, developer RPC config, and honest status matrix.
+2. **Open Wallet (`#/wallet`)** — Dedicated financial workspace with 9 sections: `Overview`, `Assets`, `Send`, `Batch Send`, `Receive QR`, `Activity`, `Protected Vault`, `Security`, and `Settings`.
+3. **Platform Modules** — `Security Dashboard` (`#/dashboard`), `Sentinel` (`#/sentinel`), `Crypto Lab` (`#/crypto-lab`), and `Developer` (`#/developer`).
 
 ---
 
-## Live QMS Testnet Integration (Testnet 2)
-
-Verified live against the official QMS Network Testnet JSON-RPC:
+## 2. QMS Testnet Configuration (Testnet 2)
 
 | Parameter | Value |
 | --- | --- |
@@ -32,55 +24,88 @@ Verified live against the official QMS Network Testnet JSON-RPC:
 | **Chain ID** | `19480` (`0x4c18`) |
 | **RPC URL** | `https://rpc.testnet.qms.finance` |
 | **WebSocket RPC** | `wss://rpc.testnet.qms.finance` |
-| **Currency Symbol** | `QMS` (18 decimals) |
+| **Native Currency** | `QMS` (18 decimals, no real-world USD value) |
 | **Block Explorer** | https://testnet.qmsscan.io |
 | **Official Faucet** | https://faucet.testnet.qms.finance |
 | **Consensus** | Proof-of-Useful-Work (PoUW) |
-| **Network Finality** | Hybrid `ML-DSA-44 + Ed25519` finality |
+| **Network Finality** | Hybrid `ML-DSA-44 + Ed25519` (account signing remains ECDSA) |
+
+### Quick JSON-RPC Check
+
+```bash
+curl -s -X POST https://rpc.testnet.qms.finance \
+  -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","method":"eth_chainId","params":[],"id":1}'
+```
 
 ---
 
-## Implementation Transparency
+## 3. Feature Implementation Status
 
 | Capability | Status | Notes |
 | --- | --- | --- |
-| Live QMS Testnet RPC (Chain ID `19480`) | Implemented | Live block height, gas price, balance, tx count & native QMS sends via `ethers` v6 |
-| Standard BIP-39 / BIP-44 EVM wallet (`m/44'/60'/0'/0/0`) | Implemented | Matches MetaMask 1:1 and accepts official QMS faucet tokens |
-| Local `AES-256-GCM` + `PBKDF2-SHA256` vault storage | Implemented | Web Crypto API; plaintext keys/phrases are never stored |
-| WebAuthn / biometric capability check | Implemented | Probes real browser APIs; RP server pending |
-| Scannable QR code on Receive tab | Implemented | `qrcode.react` rendered locally |
-| Dark/Light Emerald Noir UI & local state persistence | Implemented | Responsive across desktop, tablet, and mobile |
-| Protected Vault time-locks, Guardian alerts & TX simulation | Simulated | Local state machine pending smart contracts deployed on QMS |
-| Experimental Decoy Vault | Simulated | Placeholder balances only; no real funds |
-| User-account post-quantum signatures | Upcoming | Network finality uses hybrid `ML-DSA-44 + Ed25519`; user accounts currently use classical EVM ECDSA (`secp256k1`) |
-
-> **Important:** Quantiva makes no absolute security claims (such as "100% hack-proof" or "quantum-proof"). On-chain balances, alerts, and contract simulations are clearly labeled as demo data until official QMS endpoints are connected and verified.
+| Live QMS Testnet RPC (`19480`) + Chain ID check | **REAL** | 10s timeouts, error classification, freshness (`live`/`cached`/`unavailable`) |
+| BIP-39 / BIP-44 EVM wallet (`m/44'/60'/0'/0/0`) | **REAL** | MetaMask-compatible addresses via `@scure/bip39` + `ethers` v6 |
+| Local `AES-256-GCM` + `PBKDF2 600k` vault & backups | **REAL** | Bounded `.json` import (`<= 64 KB`), safe legacy `150k → 600k` migration |
+| Unified Single/Batch send policy (`txPolicy.ts`) | **REAL** | Freeze, Safe Mode, QMS daily limit (`0` blocks all), gas reserve, atomic mutex |
+| Native QMS Testnet transfers (`receipt.status === 1`) | **REAL** | Preserves failed/pending hashes; never labels `wait(1)` as hybrid finality |
+| Custom ERC-20 `balanceOf` & `allowance` reads | **REAL** | Read-only live RPC calls with zero invented token prices |
+| QR code generation (`Receive QR`) | **REAL** | Local SVG via `qrcode.react` |
+| Offline EIP-55 / BIP-39 tools & Web Crypto benchmark | **REAL** | Real browser timing and checksum checks |
+| Developer RPC tester & manifest JSON export | **REAL** | Request/response payloads, `curl` + `ethers v6` examples |
+| Self-hosted fonts & tightened CSP (`vercel.json`) | **REAL** | Zero external Google Fonts origins |
+| `ProtectedVault.sol` + EVM unit tests | **LOCAL ONLY** | Compiled with `solc` & tested (`11/11`) in `@ethereumjs/vm`; **not deployed** |
+| WebAuthn / platform biometric check | **PARTIALLY IMPLEMENTED** | Real browser capability probe; RP server pending |
+| Target reputation checker (`reputation.ts`) | **LOCAL ONLY** | Evidence-based signals + local denylist; no live threat feed |
+| Protected Vault UI, Sentinel alerts, Guardians, Decoy | **SIMULATED** | Local React state preview until smart contracts deploy |
+| QR camera scanning | **NOT IMPLEMENTED** | Disabled intentionally (`Permissions-Policy: camera=()`) |
+| ERC-20 transfers & on-chain `approve(spender, 0)` | **NOT IMPLEMENTED** | Planned after smart-account/contract work |
+| WalletConnect v2 | **NOT IMPLEMENTED** | Planned |
+| User-account ML-DSA-44 / hybrid signing | **NOT IMPLEMENTED** | Informational taxonomy only; no fake PQ signing |
+| Cryptographic QMS finality proof verification | **NOT IMPLEMENTED** | Boundary interface in `src/lib/finality.ts` (`supported: false`) |
 
 ---
 
-## Run Locally
+## 4. Local Development & Testing
 
 ```bash
+# Install and run dev server
 npm install
 npm run dev
-```
 
-Build for production:
-
-```bash
+# Verification suite
 npm run typecheck
-npm run build
+npm run test          # Vitest unit & component tests (mocked RPC)
+npm run test:e2e      # Playwright Chromium E2E (mocked RPC)
+npm run build         # Production bundle
+
+# Smart contract tests (isolated package, NOT deployed)
+cd contracts
+npm install
+npm test
 ```
 
----
-
-## Tech Stack
-
-- **React 18** + **TypeScript** + **Vite 6**
-- **Tailwind CSS v4**
-- **Web Crypto API** (`AES-256-GCM`, `PBKDF2-SHA256`)
-- **`@scure/bip39`**, **`qrcode.react`**, **`lucide-react`**, **`recharts`**
+*(On Windows PowerShell, use `npm.cmd` if script execution policy blocks `npm.ps1`.)*
 
 ---
 
-*Before public launch, verify trademark availability, domains, and existing projects using the name **Quantiva**.*
+## 5. Architecture & Security Documentation
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for:
+- Module boundaries and transaction lifecycle (`Draft → Validating → Submitted → Included — Finality Not Independently Verified`)
+- Legacy `150k → 600k` PBKDF2 vault migration protocol
+- `ProtectedVault.sol` contract design and security properties
+- Client-side storage / XSS threat model & V8 memory limitations
+- Post-quantum algorithm taxonomy (distinguishing `ML-KEM` from digital signatures)
+
+---
+
+## 6. Roadmap
+
+1. Deploy and verify minimal `ProtectedVault.sol` on QMS Testnet (`19480`) and populate the contract registry slot.
+2. Add ERC-20 transfer and on-chain `approve(spender, 0)` revocation flows.
+3. Integrate WalletConnect v2 and optional WebAuthn RP verification.
+4. Implement `QmsFinalityVerifier` once QMS RPC publishes validator finality proof schemas.
+5. Evaluate standards-compliant post-quantum account validators when supported by QMS protocol precompiles.
+
+*Before public launch, verify trademark availability, domains, and existing crypto projects using the name **Quantiva**.*

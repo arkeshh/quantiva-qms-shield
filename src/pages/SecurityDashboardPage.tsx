@@ -93,9 +93,17 @@ export const SecurityDashboardPage: React.FC = () => {
         title="Security Dashboard"
         description="Verified QMS Testnet telemetry, account signing posture, and local custody hygiene."
         badge={
-          <Badge tone={liveQms.connected ? 'emerald' : 'warn'}>
-            <StatusDot status={liveQms.connected ? 'live' : 'warn'} />
-            {liveQms.connected ? 'RPC Live' : 'Checking RPC'}
+          <Badge tone={liveQms.connected ? 'emerald' : liveQms.freshness === 'cached' ? 'warn' : 'danger'}>
+            <StatusDot
+              status={
+                liveQms.connected ? 'live' : liveQms.freshness === 'cached' ? 'warn' : 'offline'
+              }
+            />
+            {liveQms.connected
+              ? 'Live RPC'
+              : liveQms.freshness === 'cached'
+              ? 'Cached (Offline)'
+              : 'Unavailable'}
           </Badge>
         }
         action={
@@ -139,7 +147,13 @@ export const SecurityDashboardPage: React.FC = () => {
         <MetricTile
           label="Latest Block"
           value={liveQms.blockNumber ? `#${liveQms.blockNumber.toLocaleString()}` : 'Unavailable'}
-          sub={liveQms.latencyMs !== null ? `RPC latency: ${liveQms.latencyMs} ms` : 'Polling rpc.testnet.qms.finance'}
+          sub={
+            liveQms.lastSuccessAt
+              ? `Synced ${new Date(liveQms.lastSuccessAt).toLocaleTimeString()} · ${
+                  liveQms.freshness === 'cached' ? 'Cached' : 'Live'
+                }`
+              : 'Polling rpc.testnet.qms.finance'
+          }
         />
         <MetricTile
           label="Gas Price"

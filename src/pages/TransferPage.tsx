@@ -20,6 +20,7 @@ import {
 import { useWallet } from '../context/WalletContext';
 import { isValidAddressFormat, shortenAddress } from '../lib/crypto';
 import { addressExplorerUrl, QMS_NETWORK_CONFIG } from '../lib/network';
+import { estimateTransferGasReserveQms, evaluateLiveQmsPolicy } from '../lib/txPolicy';
 import type { TransactionSimulation } from '../types/wallet';
 import {
   Badge,
@@ -60,12 +61,14 @@ export const TransferPage: React.FC<TransferPageProps> = ({
     networkMode,
     liveQms,
     tokens,
+    transactions,
     trustedAddresses,
     vaultRecord,
     settings,
     simulateTransaction,
     executeSend,
     sendRealQmsTransfer,
+    sendRealQmsBatch,
     notify,
   } = useWallet();
 
@@ -106,7 +109,7 @@ export const TransferPage: React.FC<TransferPageProps> = ({
   const numericAmount = Number(amount);
   const hasValidAmount = Number.isFinite(numericAmount) && numericAmount > 0;
   const estimatedLiveFee = isLiveQmsSend
-    ? (Number(liveQms.gasPriceGwei || '0.1') * 21000) / 1e9
+    ? estimateTransferGasReserveQms(liveQms.gasPriceGwei, 1)
     : 0;
   const balanceAfterSend =
     hasValidAmount && txKind === 'send'
@@ -150,10 +153,13 @@ export const TransferPage: React.FC<TransferPageProps> = ({
       }
       if (txKind === 'send') {
         const available = isLiveQmsSend ? liveQms.balanceQms : selectedToken.spending;
-        if (numeric > available) {
+        const required = isLiveQmsSend ? numeric + estimatedLiveFee : numeric;
+        if (required > available) {
           setError(
             isLiveQmsSend
-              ? `Insufficient live QMS Testnet balance (${liveQms.balanceQms.toFixed(6)} QMS available). Claim free test tokens from the official faucet first.`
+              ? `Insufficient live QMS Testnet balance incl. estimated gas reserve (~${estimatedLiveFee.toFixed(
+                  6
+                )} QMS). Available: ${liveQms.balanceQms.toFixed(6)} QMS.`
               : `Insufficient spending balance (${selectedToken.spending} ${selectedToken.symbol} available). Vaulted funds must be released first.`
           );
           return;
@@ -179,19 +185,24 @@ export const TransferPage: React.FC<TransferPageProps> = ({
 
   const handleConfirmTx = async () => {
     if (!simulation) return;
-    if (settings.emergencyFrozen) {
-      notify('Blocked: Emergency Freeze is active.', 'danger');
-      return;
-    }
-    const cleanAddr = recipient.trim().toLowerCase();
-    const isTrusted = trustedAddresses.some((a) => a.address.toLowerCase() === cleanAddr);
-    if (settings.safeMode && !isTrusted) {
-      notify('Blocked by Safe Mode: recipient is not in Trusted Addresses.', 'danger');
-      return;
-    }
     if (isLiveQmsSend) {
-      if (vaultRecord?.ephemeralPreview) {
-        setSignError('Quick Preview sessions cannot sign live transactions. Create a passcode-protected wallet first.');
+      const policy = evaluateLiveQmsPolicy({
+        rows: [{ to: recipient.trim(), amount: amount.trim() }],
+        vaultRecord,
+        settings,
+        trustedAddresses,
+        transactions,
+        availableBalanceQms: liveQms.balanceQms,
+        chainConnected: liveQms.connected,
+        chainId: liveQms.chainId,
+        gasPriceGwei: liveQms.gasPriceGwei,
+        isTxInFlight: broadcasting,
+      });
+      if (!policy.allowed) {
+        setSignError(policy.reason ?? 'Transaction blocked by security policy.');
+        if (policy.code === 'FROZEN' || policy.code === 'SAFE_MODE_BLOCKED') {
+          notify(policy.reason ?? 'Blocked by security policy.', 'danger');
+        }
         return;
       }
       if (!signPasscode) {
@@ -222,6 +233,16 @@ export const TransferPage: React.FC<TransferPageProps> = ({
       } finally {
         setBroadcasting(false);
       }
+      return;
+    }
+    if (settings.emergencyFrozen) {
+      notify('Blocked: Emergency Freeze is active.', 'danger');
+      return;
+    }
+    const cleanAddr = recipient.trim().toLowerCase();
+    const isTrusted = trustedAddresses.some((a) => a.address.toLowerCase() === cleanAddr);
+    if (settings.safeMode && !isTrusted) {
+      notify('Blocked by Safe Mode: recipient is not in Trusted Addresses.', 'danger');
       return;
     }
     if (txKind === 'send') {
@@ -264,7 +285,10 @@ export const TransferPage: React.FC<TransferPageProps> = ({
       />
 
       {lastLiveTx && (
-        <NoticeBanner tone="emerald" title="Live QMS Testnet Transaction Confirmed">
+        <NoticeBanner
+          tone="emerald"
+          title="Included in Block — Finality Not Independently Verified"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-mono-num">{shortenAddress(lastLiveTx.txHash, 10, 8)}</span>
             <a
@@ -716,7 +740,10 @@ export const TransferPage: React.FC<TransferPageProps> = ({
                 const n = Number(r.amount);
                 return Number.isFinite(n) && n > 0 ? acc + n : acc;
               }, 0);
-              const batchGasReserve = batchRows.length * estimatedLiveFee * 1.25;
+              const batchGasReserve = estimateTransferGasReserveQms(
+                liveQms.gasPriceGwei,
+                batchRows.length
+              );
               const requiredTotal = totalQms + batchGasReserve;
               const remaining = Math.max(0, liveQms.balanceQms - requiredTotal);
               const insufficientWithGas = requiredTotal > liveQms.balanceQms;
@@ -787,44 +814,20 @@ export const TransferPage: React.FC<TransferPageProps> = ({
                       loading={batchSending}
                       disabled={networkMode !== 'testnet' || settings.emergencyFrozen}
                       onClick={async () => {
-                        if (settings.emergencyFrozen) {
-                          setBatchError('Blocked: Emergency Freeze is active.');
-                          return;
-                        }
-                        if (vaultRecord?.ephemeralPreview) {
-                          setBatchError('Quick Preview sessions cannot sign live batch transactions. Create a passcode-protected wallet first.');
-                          return;
-                        }
-                        const invalid = batchRows.some(
-                          (r) => !isValidAddressFormat(r.to) || !(Number(r.amount) > 0)
-                        );
-                        if (invalid) {
-                          setBatchError('Enter a valid 0x address and positive amount in every row.');
-                          return;
-                        }
-                        if (settings.safeMode) {
-                          const untrusted = batchRows.find(
-                            (r) =>
-                              !trustedAddresses.some(
-                                (t) => t.address.toLowerCase() === r.to.trim().toLowerCase()
-                              )
-                          );
-                          if (untrusted) {
-                            setBatchError(
-                              `Blocked by Safe Mode: ${shortenAddress(untrusted.to.trim(), 6, 4)} is not in Trusted Addresses.`
-                            );
-                            return;
-                          }
-                        }
-                        const qmsPrice = tokens.find((t) => t.symbol === 'QMS')?.priceUsd ?? 0;
-                        if (qmsPrice > 0 && totalQms * qmsPrice > settings.dailySpendingLimitUsd) {
-                          setBatchError(
-                            `Batch exceeds configured daily limit ($${settings.dailySpendingLimitUsd.toLocaleString()}).`
-                          );
-                          return;
-                        }
-                        if (insufficientWithGas) {
-                          setBatchError('Total amount plus estimated gas reserve exceeds your live QMS balance.');
+                        const policy = evaluateLiveQmsPolicy({
+                          rows: batchRows,
+                          vaultRecord,
+                          settings,
+                          trustedAddresses,
+                          transactions,
+                          availableBalanceQms: liveQms.balanceQms,
+                          chainConnected: liveQms.connected,
+                          chainId: liveQms.chainId,
+                          gasPriceGwei: liveQms.gasPriceGwei,
+                          isTxInFlight: batchSending,
+                        });
+                        if (!policy.allowed) {
+                          setBatchError(policy.reason ?? 'Batch blocked by security policy.');
                           return;
                         }
                         if (!batchPasscode) {
@@ -834,33 +837,20 @@ export const TransferPage: React.FC<TransferPageProps> = ({
                         setBatchSending(true);
                         setBatchError('');
                         setBatchResults([]);
-                        const out: typeof batchResults = [];
-                        for (const row of batchRows) {
-                          try {
-                            const res = await sendRealQmsTransfer({
-                              to: row.to.trim(),
-                              amountQms: row.amount.trim(),
-                              passcode: batchPasscode,
-                              note: 'Sequential batch transfer',
-                            });
-                            out.push({
-                              to: row.to.trim(),
-                              amount: row.amount,
-                              txHash: res.txHash,
-                              explorerUrl: res.explorerUrl,
-                            });
-                          } catch (err) {
-                            out.push({
-                              to: row.to.trim(),
-                              amount: row.amount,
-                              error: err instanceof Error ? err.message : 'Failed',
-                            });
-                            break;
-                          }
+                        try {
+                          const out = await sendRealQmsBatch({
+                            rows: batchRows,
+                            passcode: batchPasscode,
+                          });
+                          setBatchResults(out);
+                        } catch (err) {
+                          setBatchError(
+                            err instanceof Error ? err.message : 'Batch transfer failed.'
+                          );
+                        } finally {
+                          setBatchSending(false);
+                          setBatchPasscode('');
                         }
-                        setBatchResults(out);
-                        setBatchSending(false);
-                        setBatchPasscode('');
                       }}
                     >
                       Sign & send batch on QMS Testnet
@@ -1034,9 +1024,13 @@ export const TransferPage: React.FC<TransferPageProps> = ({
                 </div>
               )}
               <div className="flex justify-between gap-2">
-                <span className="text-[var(--text-secondary)]">Estimated Gas Fee (Sim)</span>
+                <span className="text-[var(--text-secondary)]">
+                  {isLiveQmsSend ? 'Est. Gas Reserve (Live RPC)' : 'Estimated Gas Fee (Sim)'}
+                </span>
                 <span className="font-mono-num text-[var(--text-primary)]">
-                  {simulation.gasFeeQms.toFixed(3)} QMS (~${simulation.gasFeeUsd.toFixed(3)})
+                  {isLiveQmsSend
+                    ? `~${simulation.gasFeeQms.toFixed(6)} QMS`
+                    : `${simulation.gasFeeQms.toFixed(3)} QMS (~$${simulation.gasFeeUsd.toFixed(3)})`}
                 </span>
               </div>
             </div>

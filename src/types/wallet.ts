@@ -2,7 +2,16 @@ export type NavTab = 'home' | 'vault' | 'transfer' | 'explore' | 'security';
 
 export type AppRoute = 'landing' | 'dashboard' | 'wallet' | 'sentinel' | 'crypto-lab' | 'developer';
 
-export type WalletSectionTab = 'overview' | 'send' | 'batch' | 'receive' | 'vault';
+export type WalletSectionTab =
+  | 'overview'
+  | 'assets'
+  | 'send'
+  | 'batch'
+  | 'receive'
+  | 'activity'
+  | 'vault'
+  | 'security'
+  | 'settings';
 
 export type SentinelTab = 'alerts' | 'dapps' | 'policies' | 'timeline';
 
@@ -50,10 +59,11 @@ export interface TransactionRecord {
   counterparty: string;
   counterpartyLabel?: string;
   timestamp: string;
-  status: 'confirmed' | 'pending' | 'cancelled' | 'frozen';
+  status: 'confirmed' | 'pending' | 'failed' | 'cancelled' | 'frozen';
   txHash: string;
   networkFeeQms: number;
   riskLevel: RiskLevel;
+  lifecycleStage?: 'draft' | 'validating' | 'submitted' | 'included' | 'finalized' | 'failed';
   note?: string;
   isDemo: boolean;
 }
@@ -184,6 +194,7 @@ export interface WalletSettings {
   theme: 'dark' | 'light';
   safeMode: boolean;
   dailySpendingLimitUsd: number;
+  dailySpendingLimitQms: number;
   guardianAutoFreeze: boolean;
   emergencyFrozen: boolean;
   defaultWithdrawalDelayHours: number;

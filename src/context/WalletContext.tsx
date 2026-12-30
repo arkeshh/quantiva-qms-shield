@@ -1,10 +1,18 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   fetchQmsLiveSnapshot,
   sendLiveQmsTransfer,
+  TransactionFailureError,
   type LiveQmsSnapshot,
   type LiveSendResult,
 } from '../lib/network';
+import {
+  DEFAULT_DAILY_SPENDING_LIMIT_QMS,
+  estimateTransferGasReserveQms,
+  evaluateLiveQmsPolicy,
+  getConfirmedLiveQmsSpentLast24h,
+  resolveDailyLimitQms,
+} from '../lib/txPolicy';
 import {
   clearEncryptedVault,
   createEncryptedVault,
@@ -126,6 +134,7 @@ const DEFAULT_SETTINGS: WalletSettings = {
   theme: 'dark',
   safeMode: false,
   dailySpendingLimitUsd: 5000,
+  dailySpendingLimitQms: DEFAULT_DAILY_SPENDING_LIMIT_QMS,
   guardianAutoFreeze: true,
   emergencyFrozen: false,
   defaultWithdrawalDelayHours: 48,
@@ -162,6 +171,13 @@ interface WalletContextValue {
     passcode: string;
     note?: string;
   }) => Promise<LiveSendResult>;
+  sendRealQmsBatch: (params: {
+    rows: Array<{ to: string; amount: string }>;
+    passcode: string;
+  }) => Promise<
+    Array<{ to: string; amount: string; txHash?: string; explorerUrl?: string; error?: string }>
+  >;
+  applyMigratedVault: (record: EncryptedVaultRecord) => void;
   syncWalletDerivation: (passcode: string) => Promise<string>;
 
   // Auth & Vault
@@ -208,6 +224,7 @@ interface WalletContextValue {
   walletHealthScore: number;
   realHygieneScore: number;
   quantumReadinessScore: number;
+  confirmedSpent24hQms: number;
 
   // Actions
   simulateTransaction: (params: {
@@ -259,7 +276,17 @@ function loadSettings(): WalletSettings {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (!raw) return DEFAULT_SETTINGS;
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+    const parsed = JSON.parse(raw) as Partial<WalletSettings>;
+    return {
+      ...DEFAULT_SETTINGS,
+      ...parsed,
+      dailySpendingLimitQms:
+        typeof parsed.dailySpendingLimitQms === 'number' &&
+        Number.isFinite(parsed.dailySpendingLimitQms) &&
+        parsed.dailySpendingLimitQms >= 0
+          ? parsed.dailySpendingLimitQms
+          : DEFAULT_DAILY_SPENDING_LIMIT_QMS,
+    };
   } catch {
     return DEFAULT_SETTINGS;
   }
@@ -328,6 +355,15 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [sessions, setSessions] = useState<DeviceSession[]>(initialDemo.sessions);
   const [activity, setActivity] = useState<ActivityEvent[]>(initialDemo.activity);
   const [toast, setToast] = useState<WalletContextValue['toast']>(null);
+  const txInFlightRef = useRef(false);
+  const inSessionSpendRef = useRef<Array<{ txHash: string; amountQms: number; tsMs: number }>>([]);
+
+  const getEffectiveSpent24hQms = (baseConfirmed: number, nowMs = Date.now()) => {
+    const cutoff = nowMs - 86_400_000;
+    inSessionSpendRef.current = inSessionSpendRef.current.filter((e) => e.tsMs >= cutoff);
+    const sessionSum = inSessionSpendRef.current.reduce((acc, e) => acc + e.amountQms, 0);
+    return Number(Math.max(baseConfirmed, sessionSum).toFixed(12));
+  };
 
   useEffect(() => {
     try {
@@ -369,7 +405,19 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setIsRefreshingLive(true);
     try {
       const snap = await fetchQmsLiveSnapshot(addr);
-      setLiveQms(snap);
+      setLiveQms((prev) =>
+        snap.connected
+          ? snap
+          : prev.connected || prev.lastSuccessAt
+          ? {
+              ...prev,
+              connected: false,
+              freshness: 'cached',
+              error: snap.error,
+              lastUpdated: snap.lastUpdated,
+            }
+          : snap
+      );
     } finally {
       setIsRefreshingLive(false);
     }
@@ -454,6 +502,17 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return record;
   };
 
+  const applyMigratedVault = (record: EncryptedVaultRecord) => {
+    setVaultRecord(record);
+    pushActivity(
+      'security',
+      'Local vault KDF upgraded to PBKDF2 600,000',
+      'Legacy encrypted envelope safely re-encrypted and validated without altering wallet identity.',
+      'ok',
+      'implemented'
+    );
+  };
+
   const syncWalletDerivation: WalletContextValue['syncWalletDerivation'] = async (passcode) => {
     if (!vaultRecord) throw new Error('No wallet initialized.');
     const mnemonic = await decryptVaultSecret(vaultRecord, passcode);
@@ -510,6 +569,8 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setSessions(INITIAL_SESSIONS);
     setActivity(INITIAL_ACTIVITY);
     setSettings((prev) => ({ ...DEFAULT_SETTINGS, theme: prev.theme }));
+    inSessionSpendRef.current = [];
+    txInFlightRef.current = false;
     setActiveTab('home');
     notify('Local encrypted vault cleared and preview reset.', 'info');
   };
@@ -582,6 +643,32 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return Math.min(64, score); // Capped because PQ on-chain verification is not yet implemented
   }, [vaultRecord, guardians, totalVaultUsd, totalBalanceUsd]);
 
+  const confirmedSpent24hQms = useMemo(
+    () => getConfirmedLiveQmsSpentLast24h(transactions),
+    [transactions]
+  );
+
+  // Seed in-session spend tracker with trailing confirmed live QMS sends
+  useEffect(() => {
+    const cutoff = Date.now() - 86_400_000;
+    const known = new Map<string, { txHash: string; amountQms: number; tsMs: number }>();
+    for (const tx of transactions) {
+      if (tx.isDemo || tx.type !== 'send' || tx.tokenSymbol !== 'QMS' || tx.status !== 'confirmed') {
+        continue;
+      }
+      const tsMs = Date.parse(tx.timestamp);
+      if (Number.isFinite(tsMs) && tsMs >= cutoff) {
+        known.set(tx.txHash.toLowerCase(), { txHash: tx.txHash, amountQms: tx.amount, tsMs });
+      }
+    }
+    for (const entry of inSessionSpendRef.current) {
+      if (entry.tsMs >= cutoff && !known.has(entry.txHash.toLowerCase())) {
+        known.set(entry.txHash.toLowerCase(), entry);
+      }
+    }
+    inSessionSpendRef.current = Array.from(known.values());
+  }, [transactions]);
+
   const simulateTransaction: WalletContextValue['simulateTransaction'] = ({
     kind,
     tokenSymbol,
@@ -591,25 +678,42 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }) => {
     const cleanAddr = recipient.trim().toLowerCase();
     const token = tokens.find((t) => t.symbol === tokenSymbol) ?? tokens[0];
-    const usdValue = amount * token.priceUsd;
+    const isLiveQms = networkMode === 'testnet' && kind === 'send' && tokenSymbol === 'QMS';
+    const usdValue = isLiveQms ? 0 : amount * token.priceUsd;
     const trusted = trustedAddresses.find((a) => a.address.toLowerCase() === cleanAddr);
     const knownContract = KNOWN_CONTRACT_ADDRESSES[cleanAddr];
     const isFlagged = KNOWN_SCAM_ADDRESSES.has(cleanAddr);
 
     const warnings: string[] = [];
-    const checksCompleted = [
-      'Local address checksum & format check',
-      'Trusted address book lookup',
-      'Sample malicious / flagged contract database check',
-      'Daily spending limit & Safe Mode policy check',
-      'Balance sufficiency & simulated gas estimation',
-    ];
+    const checksCompleted = isLiveQms
+      ? [
+          'Local address checksum & format check',
+          'Trusted address book lookup (Safe Mode)',
+          'Sample malicious / flagged contract database check',
+          'QMS Testnet daily spending limit & gas reserve check',
+          'Active Chain ID 19480 verification policy',
+        ]
+      : [
+          'Local address checksum & format check',
+          'Trusted address book lookup',
+          'Sample malicious / flagged contract database check',
+          'Daily spending limit & Safe Mode policy check',
+          'Balance sufficiency & simulated gas estimation',
+        ];
 
     let riskLevel: TransactionSimulation['riskLevel'] = 'low';
 
     if (settings.emergencyFrozen) {
       riskLevel = 'high';
       warnings.push('Wallet emergency freeze is active. All outgoing transactions are blocked.');
+    }
+    if (isLiveQms && vaultRecord?.ephemeralPreview) {
+      riskLevel = 'high';
+      warnings.push('Quick Preview sessions cannot sign live transactions.');
+    }
+    if (isLiveQms && (!liveQms.connected || liveQms.chainId !== 19480)) {
+      riskLevel = 'high';
+      warnings.push('QMS Testnet RPC (Chain ID 19480) is not verified online.');
     }
     if (isFlagged) {
       riskLevel = 'high';
@@ -631,21 +735,46 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         'Safe Mode is ON. This recipient is not in your Trusted Addresses list and will be blocked.'
       );
     }
-    if (usdValue > settings.dailySpendingLimitUsd) {
+
+    const dailyLimitQms = resolveDailyLimitQms(settings);
+    const gasReserveQms = estimateTransferGasReserveQms(liveQms.gasPriceGwei, 1);
+    if (isLiveQms) {
+      if (dailyLimitQms > 0 && confirmedSpent24hQms + amount > dailyLimitQms + 1e-12) {
+        riskLevel = 'high';
+        warnings.push(
+          `Amount exceeds daily QMS Testnet spending limit (${dailyLimitQms} QMS; ${confirmedSpent24hQms.toFixed(
+            4
+          )} QMS already spent in last 24h).`
+        );
+      }
+      if (liveQms.connected && amount + gasReserveQms > liveQms.balanceQms + 1e-12) {
+        riskLevel = 'high';
+        warnings.push(
+          `Amount plus estimated gas reserve (~${gasReserveQms.toFixed(6)} QMS) exceeds live balance (${liveQms.balanceQms.toFixed(6)} QMS).`
+        );
+      }
+    } else if (usdValue > settings.dailySpendingLimitUsd) {
       riskLevel = riskLevel === 'high' ? 'high' : 'caution';
       warnings.push(
         `Amount ($${usdValue.toLocaleString(undefined, { maximumFractionDigits: 2 })}) exceeds your configured daily spending limit ($${settings.dailySpendingLimitUsd.toLocaleString()}).`
       );
     }
+
     if (!trusted && !knownContract && !isFlagged && kind === 'send') {
       warnings.push(
         'Recipient is a first-time / unrecognized address. Double-check every character before confirming.'
       );
-      if (riskLevel === 'low' && usdValue >= 1000) riskLevel = 'caution';
+      if (riskLevel === 'low' && !isLiveQms && usdValue >= 1000) riskLevel = 'caution';
     }
 
-    const qmsPrice = tokens.find((t) => t.symbol === 'QMS')?.priceUsd ?? 1.84;
-    const gasFeeQms = kind === 'approve' ? 0.031 : knownContract ? 0.042 : 0.018;
+    const qmsPrice = tokens.find((t) => t.symbol === 'QMS')?.priceUsd ?? 0;
+    const gasFeeQms = isLiveQms
+      ? gasReserveQms
+      : kind === 'approve'
+      ? 0.031
+      : knownContract
+      ? 0.042
+      : 0.018;
 
     return {
       riskLevel,
@@ -654,11 +783,13 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           ? isUnlimited
             ? `Grants ${knownContract?.name ?? 'this contract'} unlimited permission to spend your ${tokenSymbol} spending balance.`
             : `Grants ${knownContract?.name ?? 'this contract'} permission to spend up to ${amount} ${tokenSymbol}.`
+          : isLiveQms
+          ? `Sends ${amount} QMS on QMS Testnet (no real-world USD value) to ${trusted?.label ?? `${recipient.slice(0, 8)}...${recipient.slice(-6)}`}.`
           : `Transfers ${amount} ${tokenSymbol} (~$${usdValue.toLocaleString(undefined, {
               maximumFractionDigits: 2,
             })}) from your spending balance to ${trusted?.label ?? `${recipient.slice(0, 8)}...${recipient.slice(-6)}`}.`,
       gasFeeQms,
-      gasFeeUsd: gasFeeQms * qmsPrice,
+      gasFeeUsd: isLiveQms ? 0 : gasFeeQms * qmsPrice,
       balanceDelta:
         kind === 'send'
           ? [{ symbol: tokenSymbol, amount: -amount }]
@@ -683,8 +814,9 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           : undefined,
       warnings,
       checksCompleted,
-      limitationsNote:
-        'Demo simulation only: live RPC state-trace simulation is not yet connected. Finding no warning does not guarantee a transaction is safe.',
+      limitationsNote: isLiveQms
+        ? 'Live QMS Testnet transfers use policy checks and live gas estimates, not full eth_call trace simulation. Testnet QMS has no verified real-world USD value. Finding no warning never guarantees safety.'
+        : 'Demo simulation only: live RPC state-trace simulation is not yet connected. Finding no warning does not guarantee a transaction is safe.',
     };
   };
 
@@ -695,6 +827,15 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     note,
     simulation,
   }) => {
+    if (settings.emergencyFrozen) {
+      throw new Error('Blocked: Emergency Freeze is active.');
+    }
+    if (
+      settings.safeMode &&
+      !trustedAddresses.some((a) => a.address.toLowerCase() === recipient.trim().toLowerCase())
+    ) {
+      throw new Error('Blocked by Safe Mode: recipient is not in Trusted Addresses.');
+    }
     const token = tokens.find((t) => t.symbol === tokenSymbol)!;
     const usdValue = amount * token.priceUsd;
     const newTx: TransactionRecord = {
@@ -735,48 +876,206 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return newTx;
   };
 
+  const executeSingleLiveInternal = async (params: {
+    to: string;
+    amountQms: string | number;
+    amountNumeric: number;
+    mnemonic: string;
+    note?: string;
+  }): Promise<LiveSendResult> => {
+    try {
+      const result = await sendLiveQmsTransfer({
+        mnemonic: params.mnemonic,
+        to: params.to,
+        amountQms: params.amountQms,
+        expectedFrom: vaultRecord!.displayAddress,
+      });
+
+      const nowIso = new Date().toISOString();
+      const nowMs = Date.parse(nowIso);
+      const key = result.txHash.toLowerCase();
+      if (!inSessionSpendRef.current.some((e) => e.txHash.toLowerCase() === key)) {
+        inSessionSpendRef.current.push({
+          txHash: result.txHash,
+          amountQms: params.amountNumeric,
+          tsMs: nowMs,
+        });
+      }
+
+      const newTx: TransactionRecord = {
+        id: `tx-live-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        type: 'send',
+        tokenSymbol: 'QMS',
+        amount: params.amountNumeric,
+        usdValue: 0,
+        counterparty: params.to.trim(),
+        timestamp: nowIso,
+        status: 'confirmed',
+        txHash: result.txHash,
+        networkFeeQms: result.gasUsedQms,
+        riskLevel: 'low',
+        lifecycleStage: 'included',
+        note:
+          params.note ??
+          `Included in Block #${result.blockNumber ?? 'pending'} — Finality Not Independently Verified`,
+        isDemo: false,
+      };
+
+      setTransactions((prev) => [newTx, ...prev]);
+      pushActivity(
+        'wallet',
+        `Live QMS Testnet send: ${params.amountNumeric} QMS`,
+        `Included on Chain ID 19480 (finality not independently verified) · Hash ${result.txHash.slice(0, 12)}...`,
+        'ok',
+        'implemented'
+      );
+      return result;
+    } catch (err) {
+      if (err instanceof TransactionFailureError && err.txHash) {
+        const recordStatus: TransactionRecord['status'] = err.isPending ? 'pending' : 'failed';
+        const failedTx: TransactionRecord = {
+          id: `tx-${recordStatus}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          type: 'send',
+          tokenSymbol: 'QMS',
+          amount: params.amountNumeric,
+          usdValue: 0,
+          counterparty: params.to.trim(),
+          timestamp: new Date().toISOString(),
+          status: recordStatus,
+          txHash: err.txHash,
+          networkFeeQms: err.gasUsedQms ?? 0,
+          riskLevel: err.isPending ? 'caution' : 'high',
+          lifecycleStage: err.isPending ? 'submitted' : 'failed',
+          note: err.message,
+          isDemo: false,
+        };
+        setTransactions((prev) => [failedTx, ...prev]);
+        pushActivity(
+          'wallet',
+          `Live QMS Testnet send ${recordStatus}: ${params.amountNumeric} QMS`,
+          err.message,
+          err.isPending ? 'warn' : 'danger',
+          'implemented'
+        );
+      }
+      throw err;
+    }
+  };
+
   const sendRealQmsTransfer: WalletContextValue['sendRealQmsTransfer'] = async ({
     to,
     amountQms,
     passcode,
     note,
   }) => {
-    if (!vaultRecord) throw new Error('No wallet initialized.');
-    const mnemonic = await decryptVaultSecret(vaultRecord, passcode);
-    const result = await sendLiveQmsTransfer({
-      mnemonic,
-      to,
-      amountQms,
-      expectedFrom: vaultRecord.displayAddress,
+    const policy = evaluateLiveQmsPolicy({
+      rows: [{ to, amount: amountQms }],
+      vaultRecord,
+      settings,
+      trustedAddresses,
+      transactions,
+      availableBalanceQms: liveQms.balanceQms,
+      chainConnected: liveQms.connected,
+      chainId: liveQms.chainId,
+      gasPriceGwei: liveQms.gasPriceGwei,
+      isTxInFlight: txInFlightRef.current,
     });
 
-    const newTx: TransactionRecord = {
-      id: `tx-live-${Date.now()}`,
-      type: 'send',
-      tokenSymbol: 'QMS',
-      amount: Number(amountQms),
-      usdValue: 0,
-      counterparty: to,
-      timestamp: new Date().toISOString(),
-      status: 'confirmed',
-      txHash: result.txHash,
-      networkFeeQms: result.gasUsedQms,
-      riskLevel: 'low',
-      note: note ?? `Confirmed on QMS Testnet (Block #${result.blockNumber ?? 'pending'})`,
-      isDemo: false,
-    };
+    if (!policy.allowed) {
+      throw new Error(policy.reason ?? 'Transaction blocked by security policy.');
+    }
 
-    setTransactions((prev) => [newTx, ...prev]);
-    pushActivity(
-      'wallet',
-      `Live QMS Testnet send: ${amountQms} QMS`,
-      `Confirmed on Chain ID 19480 · Hash ${result.txHash.slice(0, 12)}...`,
-      'ok',
-      'implemented'
-    );
-    notify(`Sent ${amountQms} QMS on QMS Testnet!`, 'emerald');
-    await refreshLiveQms();
-    return result;
+    const dailyLimitQms = resolveDailyLimitQms(settings);
+    const effectiveSpent = getEffectiveSpent24hQms(policy.confirmedSpent24hQms);
+    if (dailyLimitQms >= 0 && effectiveSpent + policy.totalAmountQms > dailyLimitQms + 1e-12) {
+      throw new Error(`Exceeds daily QMS Testnet spending limit (${dailyLimitQms} QMS).`);
+    }
+
+    txInFlightRef.current = true;
+    try {
+      const mnemonic = await decryptVaultSecret(vaultRecord!, passcode);
+      const result = await executeSingleLiveInternal({
+        to,
+        amountQms,
+        amountNumeric: policy.totalAmountQms,
+        mnemonic,
+        note,
+      });
+      notify(`Sent ${policy.totalAmountQms} QMS on QMS Testnet!`, 'emerald');
+      await refreshLiveQms();
+      return result;
+    } finally {
+      txInFlightRef.current = false;
+    }
+  };
+
+  const sendRealQmsBatch: WalletContextValue['sendRealQmsBatch'] = async ({ rows, passcode }) => {
+    const policy = evaluateLiveQmsPolicy({
+      rows,
+      vaultRecord,
+      settings,
+      trustedAddresses,
+      transactions,
+      availableBalanceQms: liveQms.balanceQms,
+      chainConnected: liveQms.connected,
+      chainId: liveQms.chainId,
+      gasPriceGwei: liveQms.gasPriceGwei,
+      isTxInFlight: txInFlightRef.current,
+    });
+
+    if (!policy.allowed) {
+      throw new Error(policy.reason ?? 'Batch blocked by security policy.');
+    }
+
+    const dailyLimitQms = resolveDailyLimitQms(settings);
+    const effectiveSpent = getEffectiveSpent24hQms(policy.confirmedSpent24hQms);
+    if (dailyLimitQms >= 0 && effectiveSpent + policy.totalAmountQms > dailyLimitQms + 1e-12) {
+      throw new Error(`Batch exceeds daily QMS Testnet spending limit (${dailyLimitQms} QMS).`);
+    }
+
+    txInFlightRef.current = true;
+    const out: Array<{
+      to: string;
+      amount: string;
+      txHash?: string;
+      explorerUrl?: string;
+      error?: string;
+    }> = [];
+    try {
+      // Decrypt once while holding the atomic mutex across the entire sequential batch
+      const mnemonic = await decryptVaultSecret(vaultRecord!, passcode);
+      for (const row of rows) {
+        const numeric = Number(row.amount.trim());
+        try {
+          const res = await executeSingleLiveInternal({
+            to: row.to.trim(),
+            amountQms: row.amount.trim(),
+            amountNumeric: numeric,
+            mnemonic,
+            note: 'Sequential batch transfer',
+          });
+          out.push({
+            to: row.to.trim(),
+            amount: row.amount,
+            txHash: res.txHash,
+            explorerUrl: res.explorerUrl,
+          });
+        } catch (err) {
+          out.push({
+            to: row.to.trim(),
+            amount: row.amount,
+            error: err instanceof Error ? err.message : 'Failed',
+          });
+          break;
+        }
+      }
+      if (out.some((r) => r.txHash)) {
+        await refreshLiveQms();
+      }
+      return out;
+    } finally {
+      txInFlightRef.current = false;
+    }
   };
 
   const lockFundsInVault: WalletContextValue['lockFundsInVault'] = ({
@@ -1153,6 +1452,8 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         isRefreshingLive,
         refreshLiveQms,
         sendRealQmsTransfer,
+        sendRealQmsBatch,
+        applyMigratedVault,
         syncWalletDerivation,
         vaultRecord,
         isLocked,
@@ -1183,6 +1484,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         walletHealthScore,
         realHygieneScore,
         quantumReadinessScore,
+        confirmedSpent24hQms,
         simulateTransaction,
         executeSend,
         lockFundsInVault,

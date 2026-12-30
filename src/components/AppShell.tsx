@@ -89,6 +89,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     <button
                       key={r}
                       onClick={() => navigate(r)}
+                      aria-current={active ? 'page' : undefined}
                       className={`w-full flex items-center justify-between px-3 py-2.5 rounded-[10px] text-[13.5px] font-medium transition-colors cursor-pointer ${
                         active
                           ? 'bg-[var(--accent-cyan-soft)] text-[var(--text-primary)] border border-[var(--accent-cyan)]/25'
