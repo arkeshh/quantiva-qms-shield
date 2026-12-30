@@ -449,7 +449,7 @@ export const INITIAL_ACTIVITY: ActivityEvent[] = [
     id: 'ev-5',
     category: 'wallet',
     title: 'Encrypted key envelope policy active',
-    detail: 'AES-256-GCM + PBKDF2-SHA256 (150,000 iterations) protects local vault records.',
+    detail: 'AES-256-GCM + PBKDF2-SHA256 (600,000 iterations) protects local vault records.',
     timestamp: '2026-12-20T08:00:00Z',
     status: 'ok',
     mode: 'implemented',

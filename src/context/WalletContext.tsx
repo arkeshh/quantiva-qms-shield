@@ -42,6 +42,7 @@ import type {
   NavTab,
   NetworkMode,
   SecuritySubTab,
+  SentinelTab,
   TokenApproval,
   TokenBalance,
   TransactionRecord,
@@ -140,6 +141,8 @@ interface WalletContextValue {
   navigate: (route: AppRoute) => void;
   walletTab: WalletSectionTab;
   setWalletTab: (tab: WalletSectionTab) => void;
+  sentinelTab: SentinelTab;
+  setSentinelTab: (tab: SentinelTab) => void;
   showLanding: boolean;
   setShowLanding: (show: boolean) => void;
   activeTab: NavTab;
@@ -155,7 +158,7 @@ interface WalletContextValue {
   refreshLiveQms: () => Promise<void>;
   sendRealQmsTransfer: (params: {
     to: string;
-    amountQms: number;
+    amountQms: string | number;
     passcode: string;
     note?: string;
   }) => Promise<LiveSendResult>;
@@ -173,6 +176,7 @@ interface WalletContextValue {
     recoveryBackedUp: boolean;
     passkeyEnabled: boolean;
     biometricEnabled: boolean;
+    ephemeralPreview?: boolean;
   }) => Promise<EncryptedVaultRecord>;
   markRecoveryBackedUp: () => void;
   importBackupFile: (rawJson: string) => EncryptedVaultRecord;
@@ -264,6 +268,7 @@ function loadSettings(): WalletSettings {
 export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [route, setRoute] = useState<AppRoute>(() => readRouteFromHash());
   const [walletTab, setWalletTab] = useState<WalletSectionTab>('overview');
+  const [sentinelTab, setSentinelTab] = useState<SentinelTab>('alerts');
   const [activeTab, setActiveTab] = useState<NavTab>('home');
   const [securitySubTab, setSecuritySubTab] = useState<SecuritySubTab>('guardian');
 
@@ -749,7 +754,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       id: `tx-live-${Date.now()}`,
       type: 'send',
       tokenSymbol: 'QMS',
-      amount: amountQms,
+      amount: Number(amountQms),
       usdValue: 0,
       counterparty: to,
       timestamp: new Date().toISOString(),
@@ -1134,6 +1139,8 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         navigate,
         walletTab,
         setWalletTab,
+        sentinelTab,
+        setSentinelTab,
         showLanding,
         setShowLanding,
         activeTab,

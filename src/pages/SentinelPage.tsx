@@ -30,10 +30,12 @@ import {
   Toggle,
 } from '../components/ui';
 
-type SentinelTab = 'alerts' | 'dapps' | 'policies' | 'timeline';
+// Tab state now lives in WalletContext (sentinelTab) for cross-route deep links
 
 export const SentinelPage: React.FC = () => {
   const {
+    sentinelTab: tab,
+    setSentinelTab: setTab,
     alerts,
     updateAlertStatus,
     settings,
@@ -54,7 +56,6 @@ export const SentinelPage: React.FC = () => {
     notify,
   } = useWallet();
 
-  const [tab, setTab] = useState<SentinelTab>('alerts');
   const [guardianModal, setGuardianModal] = useState(false);
   const [gName, setGName] = useState('');
   const [gRole, setGRole] = useState('Trusted Contact');

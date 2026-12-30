@@ -4,7 +4,12 @@ import { ethers } from 'ethers';
 import type { AuthMethod, EncryptedVaultRecord } from '../types/wallet';
 
 const STORAGE_KEY = 'quantiva_qms_shield_vault_v1';
-const PBKDF2_ITERATIONS = 150_000;
+// OWASP recommended minimum for PBKDF2-HMAC-SHA256 (new vaults use 600k; legacy 150k still decrypts).
+export const PBKDF2_ITERATIONS = 600_000;
+const MIN_PBKDF2_ITERATIONS = 100_000;
+const MAX_PBKDF2_ITERATIONS = 2_000_000;
+
+const BASE64_REGEX = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 
 function toBase64(bytes: Uint8Array): string {
   let binary = '';
@@ -15,6 +20,9 @@ function toBase64(bytes: Uint8Array): string {
 }
 
 function fromBase64(b64: string): Uint8Array {
+  if (!b64 || !BASE64_REGEX.test(b64)) {
+    throw new Error('Malformed base64 field in vault envelope.');
+  }
   const binary = atob(b64);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i += 1) {
@@ -27,6 +35,20 @@ function toArrayBuffer(view: Uint8Array): ArrayBuffer {
   const copy = new Uint8Array(view.byteLength);
   copy.set(view);
   return copy.buffer;
+}
+
+function assertValidIterations(iterations: unknown): number {
+  if (
+    typeof iterations !== 'number' ||
+    !Number.isInteger(iterations) ||
+    iterations < MIN_PBKDF2_ITERATIONS ||
+    iterations > MAX_PBKDF2_ITERATIONS
+  ) {
+    throw new Error(
+      `Unsupported PBKDF2 iteration count (expected ${MIN_PBKDF2_ITERATIONS}–${MAX_PBKDF2_ITERATIONS}).`
+    );
+  }
+  return iterations;
 }
 
 /**
@@ -46,7 +68,7 @@ export function isValidRecoveryPhrase(phrase: string): boolean {
 }
 
 /**
- * Derives a REAL standard BIP-44 EVM address (m/44'/60'/0'/0/0) compatible with
+ * Derives a standard BIP-44 EVM address (m/44'/60'/0'/0/0) compatible with
  * QMS Network Testnet (Chain ID 19480) and MetaMask.
  */
 export async function derivePreviewAddress(seedMaterial: string): Promise<string> {
@@ -64,7 +86,12 @@ export async function derivePreviewAddress(seedMaterial: string): Promise<string
   return ethers.getAddress(`0x${hex}`);
 }
 
-async function deriveEncryptionKey(passcode: string, salt: Uint8Array): Promise<CryptoKey> {
+async function deriveEncryptionKey(
+  passcode: string,
+  salt: Uint8Array,
+  iterations: number
+): Promise<CryptoKey> {
+  const safeIterations = assertValidIterations(iterations);
   const enc = new TextEncoder();
   const baseKey = await crypto.subtle.importKey(
     'raw',
@@ -78,7 +105,7 @@ async function deriveEncryptionKey(passcode: string, salt: Uint8Array): Promise<
     {
       name: 'PBKDF2',
       salt: toArrayBuffer(salt),
-      iterations: PBKDF2_ITERATIONS,
+      iterations: safeIterations,
       hash: 'SHA-256',
     },
     baseKey,
@@ -99,11 +126,12 @@ export async function createEncryptedVault(options: {
   recoveryBackedUp: boolean;
   passkeyEnabled: boolean;
   biometricEnabled: boolean;
+  ephemeralPreview?: boolean;
 }): Promise<EncryptedVaultRecord> {
   const enc = new TextEncoder();
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const key = await deriveEncryptionKey(options.passcode, salt);
+  const key = await deriveEncryptionKey(options.passcode, salt, PBKDF2_ITERATIONS);
 
   const ciphertext = await crypto.subtle.encrypt(
     { name: 'AES-GCM', iv: toArrayBuffer(iv) },
@@ -127,6 +155,7 @@ export async function createEncryptedVault(options: {
     recoveryBackedUp: options.recoveryBackedUp,
     passkeyEnabled: options.passkeyEnabled,
     biometricEnabled: options.biometricEnabled,
+    ephemeralPreview: Boolean(options.ephemeralPreview),
     keyCustodyModel:
       options.authMethod === 'google' || options.authMethod === 'apple'
         ? 'passkey_smart_account_preview'
@@ -150,7 +179,14 @@ export function loadEncryptedVault(): EncryptedVaultRecord | null {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as EncryptedVaultRecord;
-    if (parsed?.version !== 1 || !parsed?.cipher?.ciphertextB64) return null;
+    if (
+      parsed?.version !== 1 ||
+      !parsed?.cipher?.ciphertextB64 ||
+      parsed.cipher.alg !== 'AES-GCM' ||
+      parsed.cipher.kdf !== 'PBKDF2-SHA256'
+    ) {
+      return null;
+    }
     return parsed;
   } catch {
     return null;
@@ -163,24 +199,42 @@ export function saveVaultMetadata(record: EncryptedVaultRecord): void {
 
 /**
  * Validates and imports an AES-256-GCM encrypted backup JSON exported from Quantiva.
- * Never accepts plaintext recovery phrases.
+ * Enforces strict algorithm, iteration bounds, address checksum, and base64 length checks.
  */
 export function importEncryptedVaultJson(rawJson: string): EncryptedVaultRecord {
+  if (rawJson.length > 64 * 1024) {
+    throw new Error('Backup file is unexpectedly large.');
+  }
   const parsed = JSON.parse(rawJson) as Partial<EncryptedVaultRecord>;
   if (
     parsed.version !== 1 ||
     !parsed.displayAddress ||
+    !ethers.isAddress(parsed.displayAddress.toLowerCase()) ||
     !parsed.cipher ||
     parsed.cipher.alg !== 'AES-GCM' ||
-    !parsed.cipher.ciphertextB64 ||
-    !parsed.cipher.ivB64 ||
-    !parsed.cipher.saltB64
+    parsed.cipher.kdf !== 'PBKDF2-SHA256' ||
+    typeof parsed.cipher.saltB64 !== 'string' ||
+    typeof parsed.cipher.ivB64 !== 'string' ||
+    typeof parsed.cipher.ciphertextB64 !== 'string'
   ) {
     throw new Error('Invalid Quantiva encrypted backup file.');
   }
-  const record = parsed as EncryptedVaultRecord;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(record));
-  return record;
+
+  assertValidIterations(parsed.cipher.iterations);
+  const salt = fromBase64(parsed.cipher.saltB64);
+  const iv = fromBase64(parsed.cipher.ivB64);
+  const ciphertext = fromBase64(parsed.cipher.ciphertextB64);
+
+  if (salt.byteLength < 16 || iv.byteLength !== 12 || ciphertext.byteLength < 16) {
+    throw new Error('Encrypted envelope parameters failed integrity bounds.');
+  }
+
+  const normalized: EncryptedVaultRecord = {
+    ...(parsed as EncryptedVaultRecord),
+    displayAddress: ethers.getAddress(parsed.displayAddress.toLowerCase()),
+  };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+  return normalized;
 }
 
 export function clearEncryptedVault(): void {
@@ -189,16 +243,18 @@ export function clearEncryptedVault(): void {
 
 /**
  * Verifies passcode by decrypting the locally stored AES-GCM vault envelope.
- * Returns the decrypted payload in memory only when explicitly requested.
+ * Honors the vault's recorded iteration count within safe bounds.
+ * Note: Browser-side encryption protects data at rest only; it cannot defend against active XSS.
  */
 export async function decryptVaultSecret(
   record: EncryptedVaultRecord,
   passcode: string
 ): Promise<string> {
+  const iterations = assertValidIterations(record.cipher.iterations);
   const salt = fromBase64(record.cipher.saltB64);
   const iv = fromBase64(record.cipher.ivB64);
   const ciphertext = fromBase64(record.cipher.ciphertextB64);
-  const key = await deriveEncryptionKey(passcode, salt);
+  const key = await deriveEncryptionKey(passcode, salt, iterations);
 
   const plaintext = await crypto.subtle.decrypt(
     { name: 'AES-GCM', iv: toArrayBuffer(iv) },

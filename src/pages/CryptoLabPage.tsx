@@ -124,7 +124,7 @@ export const CryptoLabPage: React.FC = () => {
             <KeyValueRow
               label="Key Derivation (KDF)"
               mono
-              value="PBKDF2-SHA256 · 150,000 iterations"
+              value="PBKDF2-SHA256 · 600,000 iterations (new vaults)"
             />
             <KeyValueRow
               label="Wallet Standard"

@@ -12,22 +12,23 @@ const WALLET_TABS: Array<{
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   { id: 'overview', label: 'Overview', icon: WalletIcon },
-  { id: 'send', label: 'Send & Transfer', icon: ArrowUpRight },
-  { id: 'batch', label: 'Batch & Receive', icon: Layers },
+  { id: 'send', label: 'Send', icon: ArrowUpRight },
+  { id: 'batch', label: 'Batch Send', icon: Layers },
+  { id: 'receive', label: 'Receive QR', icon: ArrowDownLeft },
   { id: 'vault', label: 'Protected Vault', icon: Lock },
 ];
 
 export const WalletHubPage: React.FC = () => {
   const { walletTab, setWalletTab } = useWallet();
 
-  // Keep 'receive' alias pointing cleanly at the Transfer hub
-  const active: WalletSectionTab = walletTab === 'receive' ? 'batch' : walletTab;
+  const transferMode: 'send' | 'batch' | 'receive' =
+    walletTab === 'batch' ? 'batch' : walletTab === 'receive' ? 'receive' : 'send';
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-1.5 pb-1 border-b border-[var(--border-subtle)]">
         {WALLET_TABS.map(({ id, label, icon: Icon }) => {
-          const isCurrent = active === id;
+          const isCurrent = walletTab === id;
           return (
             <button
               key={id}
@@ -43,17 +44,16 @@ export const WalletHubPage: React.FC = () => {
             </button>
           );
         })}
-        <button
-          onClick={() => setWalletTab('receive')}
-          className="ml-auto hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-medium text-[var(--accent-cyan-text)] hover:underline cursor-pointer"
-        >
-          <ArrowDownLeft className="w-3.5 h-3.5" /> QR Receive
-        </button>
       </div>
 
-      {active === 'overview' && <DashboardPage />}
-      {(active === 'send' || active === 'batch') && <TransferPage />}
-      {active === 'vault' && <VaultPage />}
+      {walletTab === 'overview' && <DashboardPage />}
+      {(walletTab === 'send' || walletTab === 'batch' || walletTab === 'receive') && (
+        <TransferPage
+          controlledMode={transferMode}
+          onModeChange={(nextMode) => setWalletTab(nextMode)}
+        />
+      )}
+      {walletTab === 'vault' && <VaultPage />}
     </div>
   );
 };

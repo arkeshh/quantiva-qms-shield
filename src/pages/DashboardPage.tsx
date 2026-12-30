@@ -69,11 +69,13 @@ export const DashboardPage: React.FC = () => {
     totalVaultUsd,
     activeAlertsCount,
     walletHealthScore,
+    realHygieneScore,
     quantumReadinessScore,
     settings,
     updateSettings,
     navigate,
     setWalletTab,
+    setSentinelTab,
     setSecuritySubTab,
     vaultRecord,
     notify,
@@ -85,6 +87,7 @@ export const DashboardPage: React.FC = () => {
   const [syncError, setSyncError] = useState('');
   const [syncing, setSyncing] = useState(false);
   const [customTokens, setCustomTokens] = useState<CustomTokenInfo[]>([]);
+  const [tokenRefreshError, setTokenRefreshError] = useState('');
   const [tokenModalOpen, setTokenModalOpen] = useState(false);
   const [tokenContractInput, setTokenContractInput] = useState('');
   const [tokenError, setTokenError] = useState('');
@@ -111,15 +114,21 @@ export const DashboardPage: React.FC = () => {
       return;
     }
     setRefreshingTokens(true);
+    setTokenRefreshError('');
     try {
       const results = await Promise.allSettled(
         list.map((c) => readErc20TokenInfo(c, vaultRecord.displayAddress))
       );
-      setCustomTokens(
-        results
-          .filter((r): r is PromiseFulfilledResult<CustomTokenInfo> => r.status === 'fulfilled')
-          .map((r) => r.value)
-      );
+      const fulfilled = results
+        .filter((r): r is PromiseFulfilledResult<CustomTokenInfo> => r.status === 'fulfilled')
+        .map((r) => r.value);
+      const failedCount = results.length - fulfilled.length;
+      setCustomTokens(fulfilled);
+      if (failedCount > 0) {
+        setTokenRefreshError(
+          `Failed to read ${failedCount} saved token contract${failedCount > 1 ? 's' : ''} on QMS Testnet.`
+        );
+      }
     } finally {
       setRefreshingTokens(false);
     }
@@ -422,17 +431,17 @@ export const DashboardPage: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-4">
-                  <ScoreRing score={walletHealthScore} size={78} strokeWidth={7} label="Health" />
+                  <ScoreRing score={realHygieneScore} size={78} strokeWidth={7} label="Hygiene" />
                   <div className="min-w-0">
                     <div className="font-display text-base font-bold text-[var(--text-primary)]">
-                      {walletHealthScore >= 75
-                        ? 'Strong'
-                        : walletHealthScore >= 50
-                        ? 'Review needed'
-                        : 'Action needed'}
+                      {realHygieneScore >= 80
+                        ? 'Strong baseline'
+                        : realHygieneScore >= 60
+                        ? 'Good baseline'
+                        : 'Review items'}
                     </div>
                     <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
-                      Backup, approvals, vault split, and Safe Mode status.
+                      Local custody checks only — matches Security Dashboard.
                     </p>
                   </div>
                 </div>
@@ -440,10 +449,7 @@ export const DashboardPage: React.FC = () => {
                 <div className="mt-5 space-y-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      setSecuritySubTab('quantum');
-                      navigate('sentinel');
-                    }}
+                    onClick={() => navigate('crypto-lab')}
                     className="w-full surface-subtle p-3 flex items-center justify-between gap-3 hover:border-[var(--border-strong)] transition-colors cursor-pointer"
                   >
                     <span className="flex items-center gap-2.5 text-xs font-medium text-[var(--text-primary)]">
@@ -472,7 +478,7 @@ export const DashboardPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => {
-                      setSecuritySubTab('recovery');
+                      setSentinelTab('policies');
                       navigate('sentinel');
                     }}
                     className="w-full surface-subtle p-3 flex items-center justify-between gap-3 hover:border-[var(--border-strong)] transition-colors cursor-pointer"
@@ -492,7 +498,10 @@ export const DashboardPage: React.FC = () => {
                 <Button
                   size="sm"
                   variant="secondary"
-                  onClick={() => navigate('sentinel')}
+                  onClick={() => {
+                    setSentinelTab('dapps');
+                    navigate('sentinel');
+                  }}
                   icon={<ShieldCheck className="w-3.5 h-3.5" />}
                 >
                   Approvals
@@ -501,7 +510,7 @@ export const DashboardPage: React.FC = () => {
                   size="sm"
                   variant="outline"
                   onClick={() => {
-                    setSecuritySubTab('controls');
+                    setSentinelTab('policies');
                     navigate('sentinel');
                   }}
                   icon={<Shield className="w-3.5 h-3.5" />}
@@ -551,6 +560,11 @@ export const DashboardPage: React.FC = () => {
                 </Button>
               </div>
             </div>
+            {tokenRefreshError && (
+              <div className="px-5 py-2.5 text-xs text-[var(--danger-text)] bg-[var(--danger-bg)] border-b border-[var(--danger-border)]">
+                {tokenRefreshError}
+              </div>
+            )}
             {customTokens.length === 0 ? (
               <div className="px-5 py-6 text-xs text-[var(--text-secondary)]">
                 No custom ERC-20 tokens added yet. Paste a contract address from QMSScan (such as

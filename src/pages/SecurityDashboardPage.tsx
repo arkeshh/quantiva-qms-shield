@@ -63,7 +63,7 @@ export const SecurityDashboardPage: React.FC = () => {
     {
       label: 'Local AES-256-GCM vault envelope',
       ok: Boolean(vaultRecord),
-      note: 'PBKDF2-SHA256 · 150,000 iterations',
+      note: 'PBKDF2-SHA256 · 600,000 iterations (new vaults)',
     },
     {
       label: 'BIP-44 EVM key derivation synced',

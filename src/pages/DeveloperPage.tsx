@@ -9,7 +9,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { useWallet } from '../context/WalletContext';
-import { INTEGRATION_MODULES, QMS_NETWORK_CONFIG } from '../lib/network';
+import { fetchQmsJsonRpc, INTEGRATION_MODULES, QMS_NETWORK_CONFIG } from '../lib/network';
 import {
   Badge,
   Button,
@@ -51,27 +51,30 @@ export const DeveloperPage: React.FC = () => {
     const out: RpcProbeResult[] = [];
 
     for (const method of methods) {
-      const start = performance.now();
       try {
-        const res = await fetch(QMS_NETWORK_CONFIG.rpcUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ jsonrpc: '2.0', method, params: [], id: 1 }),
-        });
-        const json = (await res.json()) as { result?: string; error?: { message?: string } };
-        out.push({
-          method,
-          ok: Boolean(json.result),
-          result: json.result,
-          error: json.error?.message,
-          ms: Math.round(performance.now() - start),
-        });
+        const { result, status, ms } = await fetchQmsJsonRpc<string>(method);
+        if (method === 'eth_chainId' && result.toLowerCase() !== QMS_NETWORK_CONFIG.chainIdHex) {
+          out.push({
+            method,
+            ok: false,
+            result,
+            error: `Chain mismatch: expected ${QMS_NETWORK_CONFIG.chainIdHex}, got ${result}`,
+            ms,
+          });
+        } else {
+          out.push({
+            method,
+            ok: true,
+            result: `${result} (HTTP ${status})`,
+            ms,
+          });
+        }
       } catch (err) {
         out.push({
           method,
           ok: false,
           error: err instanceof Error ? err.message : 'Network error',
-          ms: Math.round(performance.now() - start),
+          ms: 0,
         });
       }
     }
@@ -93,7 +96,7 @@ export const DeveloperPage: React.FC = () => {
       networkFinality: QMS_NETWORK_CONFIG.finalityLabel,
       derivationPath: "m/44'/60'/0'/0/0",
       accountSigning: 'ECDSA (secp256k1)',
-      localKeyEncryption: 'AES-256-GCM + PBKDF2-SHA256 (150000 iterations)',
+      localKeyEncryption: 'AES-256-GCM + PBKDF2-SHA256 (600000 iterations)',
       contracts: {
         protectedVault: null,
         guardianModule: null,

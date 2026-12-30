@@ -28,7 +28,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Does Quantiva store my seed phrase on any server?',
-    a: 'No. Recovery phrases are generated locally using BIP-39 browser entropy and encrypted with Web Crypto AES-256-GCM + PBKDF2-SHA256 (150,000 iterations). You can also download an encrypted .json backup.',
+    a: 'No. Recovery phrases are generated locally using BIP-39 browser entropy and encrypted with Web Crypto AES-256-GCM + PBKDF2-SHA256 (600,000 iterations). You can also download an encrypted .json backup.',
   },
   {
     q: 'Are Protected Vault time-locks enforced on-chain right now?',

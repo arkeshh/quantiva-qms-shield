@@ -4,6 +4,8 @@ export type AppRoute = 'landing' | 'dashboard' | 'wallet' | 'sentinel' | 'crypto
 
 export type WalletSectionTab = 'overview' | 'send' | 'batch' | 'receive' | 'vault';
 
+export type SentinelTab = 'alerts' | 'dapps' | 'policies' | 'timeline';
+
 export type NetworkMode = 'testnet' | 'demo';
 
 export type SecuritySubTab =
@@ -166,6 +168,7 @@ export interface EncryptedVaultRecord {
   recoveryBackedUp: boolean;
   passkeyEnabled: boolean;
   biometricEnabled: boolean;
+  ephemeralPreview?: boolean;
   keyCustodyModel: 'device_encrypted' | 'passkey_smart_account_preview';
   cipher: {
     alg: 'AES-GCM';

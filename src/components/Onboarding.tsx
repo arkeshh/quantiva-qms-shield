@@ -170,6 +170,7 @@ export const Onboarding: React.FC = () => {
         recoveryBackedUp: false,
         passkeyEnabled: capabilities.passkeySupported,
         biometricEnabled: false,
+        ephemeralPreview: true,
       });
     } finally {
       setSubmitting(false);
