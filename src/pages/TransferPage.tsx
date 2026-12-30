@@ -74,6 +74,7 @@ export const TransferPage: React.FC = () => {
   const [broadcasting, setBroadcasting] = useState(false);
   const [lastLiveTx, setLastLiveTx] = useState<{ txHash: string; explorerUrl: string } | null>(null);
 
+  const selectedToken = tokens.find((t) => t.symbol === tokenSymbol) ?? tokens[0];
   const isLiveQmsSend = networkMode === 'testnet' && txKind === 'send' && tokenSymbol === 'QMS';
   const activeAvailableBalance = isLiveQmsSend ? liveQms.balanceQms : selectedToken.spending;
   const numericAmount = Number(amount);
@@ -106,7 +107,6 @@ export const TransferPage: React.FC = () => {
     setError('');
   };
 
-  const selectedToken = tokens.find((t) => t.symbol === tokenSymbol) ?? tokens[0];
   const receiveAddress =
     vaultRecord?.displayAddress ?? '0x0000000000000000000000000000000000000000';
 
