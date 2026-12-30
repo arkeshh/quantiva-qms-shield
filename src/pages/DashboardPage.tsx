@@ -72,7 +72,8 @@ export const DashboardPage: React.FC = () => {
     quantumReadinessScore,
     settings,
     updateSettings,
-    setActiveTab,
+    navigate,
+    setWalletTab,
     setSecuritySubTab,
     vaultRecord,
     notify,
@@ -222,14 +223,14 @@ export const DashboardPage: React.FC = () => {
             size="sm"
             variant="secondary"
             icon={<ArrowDownLeft className="w-4 h-4" />}
-            onClick={() => setActiveTab('transfer')}
+            onClick={() => setWalletTab('send')}
           >
             Receive
           </Button>
           <Button
             size="sm"
             icon={<ArrowUpRight className="w-4 h-4" />}
-            onClick={() => setActiveTab('transfer')}
+            onClick={() => setWalletTab('send')}
           >
             Send
           </Button>
@@ -441,7 +442,7 @@ export const DashboardPage: React.FC = () => {
                     type="button"
                     onClick={() => {
                       setSecuritySubTab('quantum');
-                      setActiveTab('security');
+                      navigate('sentinel');
                     }}
                     className="w-full surface-subtle p-3 flex items-center justify-between gap-3 hover:border-[var(--border-strong)] transition-colors cursor-pointer"
                   >
@@ -456,7 +457,7 @@ export const DashboardPage: React.FC = () => {
 
                   <button
                     type="button"
-                    onClick={() => setActiveTab('vault')}
+                    onClick={() => setWalletTab('vault')}
                     className="w-full surface-subtle p-3 flex items-center justify-between gap-3 hover:border-[var(--border-strong)] transition-colors cursor-pointer"
                   >
                     <span className="flex items-center gap-2.5 text-xs font-medium text-[var(--text-primary)]">
@@ -472,7 +473,7 @@ export const DashboardPage: React.FC = () => {
                     type="button"
                     onClick={() => {
                       setSecuritySubTab('recovery');
-                      setActiveTab('security');
+                      navigate('sentinel');
                     }}
                     className="w-full surface-subtle p-3 flex items-center justify-between gap-3 hover:border-[var(--border-strong)] transition-colors cursor-pointer"
                   >
@@ -491,7 +492,7 @@ export const DashboardPage: React.FC = () => {
                 <Button
                   size="sm"
                   variant="secondary"
-                  onClick={() => setActiveTab('explore')}
+                  onClick={() => navigate('sentinel')}
                   icon={<ShieldCheck className="w-3.5 h-3.5" />}
                 >
                   Approvals
@@ -501,7 +502,7 @@ export const DashboardPage: React.FC = () => {
                   variant="outline"
                   onClick={() => {
                     setSecuritySubTab('controls');
-                    setActiveTab('security');
+                    navigate('sentinel');
                   }}
                   icon={<Shield className="w-3.5 h-3.5" />}
                 >
@@ -647,7 +648,7 @@ export const DashboardPage: React.FC = () => {
                   >
                     <Droplets className="w-3.5 h-3.5" /> Get Test QMS
                   </a>
-                  <Button size="sm" variant="secondary" onClick={() => setActiveTab('transfer')}>
+                  <Button size="sm" variant="secondary" onClick={() => setWalletTab('send')}>
                     Open Transfer
                   </Button>
                 </div>
@@ -736,7 +737,7 @@ export const DashboardPage: React.FC = () => {
               </div>
               <button
                 type="button"
-                onClick={() => setActiveTab('vault')}
+                onClick={() => setWalletTab('vault')}
                 className="surface-subtle p-3.5 text-left hover:border-[#22D3EE]/40 transition-colors cursor-pointer"
               >
                 <div className="flex items-center justify-between text-[11.5px] text-[var(--accent-text)]">
@@ -876,7 +877,7 @@ export const DashboardPage: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setSecuritySubTab('guardian');
-                  setActiveTab('security');
+                  navigate('sentinel');
                 }}
                 className="w-full surface-subtle p-3 flex items-center justify-between gap-3 hover:border-[var(--border-strong)] transition-colors cursor-pointer"
               >
@@ -891,7 +892,7 @@ export const DashboardPage: React.FC = () => {
 
               <button
                 type="button"
-                onClick={() => setActiveTab('vault')}
+                onClick={() => setWalletTab('vault')}
                 className="w-full surface-subtle p-3 flex items-center justify-between gap-3 hover:border-[var(--border-strong)] transition-colors cursor-pointer"
               >
                 <span className="flex items-center gap-2.5 text-xs font-medium text-[var(--text-primary)]">
@@ -907,7 +908,7 @@ export const DashboardPage: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setSecuritySubTab('quantum');
-                  setActiveTab('security');
+                  navigate('sentinel');
                 }}
                 className="w-full surface-subtle p-3 flex items-center justify-between gap-3 hover:border-[var(--border-strong)] transition-colors cursor-pointer"
               >
@@ -926,7 +927,7 @@ export const DashboardPage: React.FC = () => {
             <Button
               size="sm"
               variant="secondary"
-              onClick={() => setActiveTab('explore')}
+              onClick={() => navigate('sentinel')}
               icon={<ShieldCheck className="w-3.5 h-3.5" />}
             >
               Approvals
@@ -936,7 +937,7 @@ export const DashboardPage: React.FC = () => {
               variant="outline"
               onClick={() => {
                 setSecuritySubTab('controls');
-                setActiveTab('security');
+                navigate('sentinel');
               }}
               icon={<Shield className="w-3.5 h-3.5" />}
             >
@@ -960,7 +961,7 @@ export const DashboardPage: React.FC = () => {
               </p>
             </div>
             <button
-              onClick={() => setActiveTab('vault')}
+              onClick={() => setWalletTab('vault')}
               className="text-xs font-medium text-[#22D3EE] hover:underline cursor-pointer"
             >
               Move to Vault →
