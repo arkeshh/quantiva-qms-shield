@@ -188,15 +188,8 @@ export const Onboarding: React.FC = () => {
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-[var(--bg-app)]">
       {/* Left Brand Showcase Panel */}
-      <div className="hidden lg:flex lg:w-[46%] xl:w-[44%] flex-col justify-between p-10 xl:p-14 border-r border-[var(--border-subtle)] bg-[#0C1D18] text-[#F5F7F5] relative overflow-hidden">
-        <div
-          className="absolute inset-0 pointer-events-none opacity-45"
-          style={{
-            background:
-              'radial-gradient(640px circle at 15% 18%, rgba(22,168,120,0.16), transparent 55%), radial-gradient(480px circle at 85% 90%, rgba(184,243,216,0.08), transparent 55%)',
-          }}
-        />
-        <div className="relative z-10 flex items-center justify-between">
+      <div className="hidden lg:flex lg:w-[44%] xl:w-[42%] flex-col justify-between p-10 xl:p-14 border-r border-[var(--border-subtle)] bg-[#0C1D18] text-[#F5F7F5]">
+        <div className="flex items-center justify-between">
           <div className="inline-flex items-center gap-3">
             <QuantivaMark size={40} />
             <div>
@@ -227,16 +220,17 @@ export const Onboarding: React.FC = () => {
                 <span>va</span>
               </div>
               <div className="text-[10px] tracking-[0.16em] uppercase text-[#89958E] mt-1">
-                QMS Shield · Secure Digital Assets
+                QMS Shield
               </div>
             </div>
           </div>
-          <span className="px-2.5 py-1 rounded-full text-[11px] font-medium border border-[#244037] bg-[#142a23] text-[#B8F3D8]">
-            Emerald Noir Preview
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border border-[#244037] bg-[#142a23] text-[#B8F3D8]">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#16A878]" />
+            QMS Testnet · 19480
           </span>
         </div>
 
-        <div className="relative z-10 my-12 max-w-md">
+        <div className="my-12 max-w-md">
           <h1 className="font-display text-3xl xl:text-[38px] font-bold tracking-[-0.03em] leading-[1.12] text-white">
             Your assets.
             <br />
@@ -245,32 +239,31 @@ export const Onboarding: React.FC = () => {
             <span className="text-[#B8F3D8]">Your protection.</span>
           </h1>
           <p className="mt-5 text-[14.5px] leading-relaxed text-[#9BA8A1]">
-            Calm, transparent protection for the QMS ecosystem. Separate spending funds from
-            time-locked Protected Vault reserves, inspect transactions before signing, and monitor
-            account health from one private-banking-grade interface.
+            Self-custody wallet built for QMS Testnet (Chain ID 19480). Keep daily funds separate
+            from long-term reserves and review every transaction before signing.
           </p>
 
-          <div className="mt-8 space-y-3.5">
+          <div className="mt-8 space-y-3">
             {[
               {
                 icon: <Lock className="w-4 h-4 text-[#B8F3D8]" />,
-                title: 'Zero plaintext key storage',
-                desc: 'Local secrets are encrypted with Web Crypto AES-256-GCM and PBKDF2-SHA256.',
+                title: 'Encrypted local storage',
+                desc: 'AES-256-GCM + PBKDF2-SHA256 in the browser. No plaintext seeds.',
               },
               {
                 icon: <ShieldCheck className="w-4 h-4 text-[#B8F3D8]" />,
-                title: 'Protected Vault & delayed exits',
-                desc: 'Add lock durations, withdrawal cooling-off windows, and guardian approvals.',
+                title: 'Live QMS Testnet RPC',
+                desc: 'Direct connection to rpc.testnet.qms.finance, QMSScan, and faucet.',
               },
               {
                 icon: <Info className="w-4 h-4 text-[#B8F3D8]" />,
-                title: 'Honest security disclosures',
-                desc: 'No absolute promises. Demo network data and upcoming post-quantum upgrades are clearly labeled.',
+                title: 'Standard EVM keys',
+                desc: 'BIP-39/44 derivation (m/44\'/60\'/0\'/0/0), compatible with MetaMask.',
               },
             ].map((item) => (
               <div
                 key={item.title}
-                className="flex items-start gap-3 p-3.5 rounded-[12px] border border-[#213B33] bg-[#10251F]/80"
+                className="flex items-start gap-3 p-3.5 rounded-[12px] border border-[#213B33] bg-[#10251F]"
               >
                 <div className="mt-0.5 shrink-0">{item.icon}</div>
                 <div>
@@ -284,9 +277,9 @@ export const Onboarding: React.FC = () => {
           </div>
         </div>
 
-        <div className="relative z-10 flex items-center justify-between text-[11.5px] text-[#708078] border-t border-[#1C332B] pt-5">
-          <span>Smarter control and protection for digital assets</span>
-          <span>Phase 1–5 Interactive UI</span>
+        <div className="flex items-center justify-between text-[11.5px] text-[#708078] border-t border-[#1C332B] pt-5">
+          <span>QMS Testnet · Chain ID 19480</span>
+          <span>Account signing: ECDSA</span>
         </div>
       </div>
 
@@ -297,7 +290,7 @@ export const Onboarding: React.FC = () => {
             <QuantivaWordmark size="sm" subtitle="QMS Shield" />
           </div>
           <div className="hidden lg:block">
-            <Badge tone="demo">Preview Build · Local Encryption Active</Badge>
+            <Badge tone="neutral">Testnet only · Local key encryption</Badge>
           </div>
           <button
             onClick={toggleTheme}
@@ -496,7 +489,7 @@ export const Onboarding: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setStep('welcome')}
-                  className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] mb-4 cursor-pointer"
+                  className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] mb-4 cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" /> Back
                 </button>
@@ -561,13 +554,12 @@ export const Onboarding: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setStep('welcome')}
-                  className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] mb-4 cursor-pointer"
+                  className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] mb-4 cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" /> Back
                 </button>
                 <div className="flex items-center justify-between gap-2">
                   <Badge tone="emerald">Step 1 of 3 · BIP-39 Backup</Badge>
-                  <Badge tone="mint">Client Entropy</Badge>
                 </div>
                 <h2 className="font-display text-xl font-bold text-[var(--text-primary)] mt-3">
                   Back up your recovery phrase

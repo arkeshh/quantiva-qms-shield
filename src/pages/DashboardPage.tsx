@@ -3,6 +3,8 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   ChevronRight,
+  Copy,
+  Cpu,
   Droplets,
   ExternalLink,
   Eye,
@@ -12,7 +14,6 @@ import {
   Shield,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
   Vault,
 } from 'lucide-react';
 import {
@@ -66,6 +67,7 @@ export const DashboardPage: React.FC = () => {
     setActiveTab,
     setSecuritySubTab,
     vaultRecord,
+    notify,
   } = useWallet();
 
   const [selectedTx, setSelectedTx] = useState<TransactionRecord | null>(null);
@@ -75,6 +77,7 @@ export const DashboardPage: React.FC = () => {
   const [syncing, setSyncing] = useState(false);
   const isLegacyAddress = Boolean(vaultRecord && vaultRecord.derivation !== 'bip44-evm');
   const isDecoy = settings.decoyVaultEnabled;
+  const isLiveMode = networkMode === 'testnet' && !isDecoy;
   const qmsToken = tokens.find((t) => t.symbol === 'QMS');
   const displayTotalBalanceUsd = isDecoy ? 418.4 : totalBalanceUsd;
   const displaySpendingUsd = isDecoy ? 168.4 : totalSpendingUsd;
@@ -82,6 +85,19 @@ export const DashboardPage: React.FC = () => {
   const qmsTotal = isDecoy ? 125 : (qmsToken?.spending ?? 0) + (qmsToken?.vaulted ?? 0);
   const vaultPct =
     displayTotalBalanceUsd > 0 ? Math.round((displayVaultUsd / displayTotalBalanceUsd) * 100) : 0;
+  const visibleTransactions = isLiveMode
+    ? transactions.filter((t) => !t.isDemo)
+    : transactions;
+
+  const handleCopyAddress = async () => {
+    if (!vaultRecord) return;
+    try {
+      await navigator.clipboard.writeText(vaultRecord.displayAddress);
+      notify('Address copied.', 'emerald');
+    } catch {
+      notify('Could not copy address.', 'warn');
+    }
+  };
 
   return (
     <div className="space-y-5 sm:space-y-6 animate-fade-in">
@@ -89,13 +105,25 @@ export const DashboardPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="font-display text-xl sm:text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
-            Portfolio Overview
+            {isLiveMode ? 'Wallet' : 'Sample Portfolio'}
           </h1>
-          <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-0.5">
-            {vaultRecord
-              ? `Account ${shortenAddress(vaultRecord.displayAddress, 6, 4)} · Protected custody preview`
-              : 'Your assets. Your control. Your protection.'}
-          </p>
+          <div className="mt-0.5 flex items-center gap-2 text-xs sm:text-sm text-[var(--text-secondary)]">
+            <span className="font-mono-num">
+              {vaultRecord ? shortenAddress(vaultRecord.displayAddress, 6, 4) : 'QMS Testnet'}
+            </span>
+            {vaultRecord && (
+              <button
+                type="button"
+                onClick={handleCopyAddress}
+                aria-label="Copy address"
+                className="p-0.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+              >
+                <Copy className="w-3.5 h-3.5" />
+              </button>
+            )}
+            <span className="text-[var(--text-muted)]">·</span>
+            <span>{isLiveMode ? 'QMS Testnet (19480)' : 'Local sample view'}</span>
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <Button
@@ -158,92 +186,322 @@ export const DashboardPage: React.FC = () => {
         </NoticeBanner>
       )}
 
-      {/* Live QMS Testnet RPC Panel */}
-      {networkMode === 'testnet' && !isDecoy && (
-        <Card padding="lg" className="border-[#16A878]/35">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge
-                  tone={liveQms.connected ? 'mint' : 'warn'}
-                  icon={
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full ${
-                        liveQms.connected ? 'bg-[#16A878]' : 'bg-[#d99b26]'
-                      }`}
-                    />
-                  }
-                >
-                  {liveQms.connected ? 'Live QMS Testnet · Chain ID 19480' : 'Connecting to RPC...'}
-                </Badge>
-                <Badge tone="neutral">{QMS_NETWORK_CONFIG.consensus}</Badge>
-              </div>
-              <div className="mt-2.5 flex flex-wrap items-baseline gap-3">
-                <span className="font-display text-3xl sm:text-[36px] font-bold tracking-[-0.03em] text-[var(--text-primary)] tabular-nums">
-                  {settings.hideBalances
-                    ? '••••••'
-                    : `${liveQms.balanceQms.toLocaleString(undefined, {
-                        maximumFractionDigits: 6,
-                      })} QMS`}
-                </span>
-                <span className="text-xs text-[var(--text-secondary)]">
-                  Official Testnet Native Balance
-                </span>
-              </div>
-              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-[var(--text-secondary)] font-mono-num">
-                <span>
-                  Block: {liveQms.blockNumber ? `#${liveQms.blockNumber.toLocaleString()}` : '—'}
-                </span>
-                <span>Gas: {liveQms.gasPriceGwei ? `${liveQms.gasPriceGwei} Gwei` : '—'}</span>
-                <span>Tx Count: {liveQms.txCount}</span>
-                {liveQms.latencyMs !== null && <span>{liveQms.latencyMs}ms</span>}
-              </div>
-              {liveQms.error && (
-                <p className="mt-1.5 text-xs text-[var(--danger-text)]">{liveQms.error}</p>
-              )}
-            </div>
+      {/* Live QMS Testnet Primary View (no fake $72k mixed alongside real balance!) */}
+      {isLiveMode ? (
+        <>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+            <Card padding="lg" className="lg:col-span-8 flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-medium uppercase tracking-[0.06em] text-[var(--text-secondary)]">
+                      QMS Testnet Balance
+                    </span>
+                    <Badge
+                      tone={liveQms.connected ? 'mint' : 'warn'}
+                      icon={
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            liveQms.connected ? 'bg-[#16A878]' : 'bg-[#d99b26]'
+                          }`}
+                        />
+                      }
+                    >
+                      {liveQms.connected ? 'Connected' : 'Connecting...'}
+                    </Badge>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => updateSettings({ hideBalances: !settings.hideBalances })}
+                    aria-label={settings.hideBalances ? 'Show balances' : 'Hide balances'}
+                    className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)] cursor-pointer transition-colors"
+                  >
+                    {settings.hideBalances ? (
+                      <Eye className="w-4 h-4" />
+                    ) : (
+                      <EyeOff className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <Button
-                size="sm"
-                variant="secondary"
-                icon={<RefreshCw className={`w-3.5 h-3.5 ${isRefreshingLive ? 'animate-spin' : ''}`} />}
-                onClick={() => refreshLiveQms()}
-              >
-                Refresh
-              </Button>
-              <a
-                href={QMS_NETWORK_CONFIG.faucetUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[10px] text-xs font-medium bg-[#16A878] hover:bg-[#139368] text-white transition-colors"
-              >
-                <Droplets className="w-3.5 h-3.5" /> Get Test QMS
-              </a>
+                <div className="mt-3 flex flex-wrap items-baseline gap-3">
+                  <span className="font-display text-4xl sm:text-[42px] font-bold tracking-[-0.03em] text-[var(--text-primary)] tabular-nums">
+                    {settings.hideBalances
+                      ? '••••••'
+                      : `${liveQms.balanceQms.toLocaleString(undefined, {
+                          maximumFractionDigits: 6,
+                        })}`}
+                  </span>
+                  <span className="text-base font-semibold text-[var(--text-secondary)]">QMS</span>
+                </div>
+                <p className="mt-1 text-xs text-[var(--text-muted)]">
+                  Testnet tokens have no monetary value.
+                </p>
+                {liveQms.error && (
+                  <p className="mt-2 text-xs text-[var(--danger-text)]">{liveQms.error}</p>
+                )}
+
+                <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <div className="surface-subtle p-3">
+                    <div className="text-[11px] text-[var(--text-muted)]">Block</div>
+                    <div className="mt-0.5 font-mono-num text-sm font-semibold text-[var(--text-primary)]">
+                      {liveQms.blockNumber ? `#${liveQms.blockNumber.toLocaleString()}` : '—'}
+                    </div>
+                  </div>
+                  <div className="surface-subtle p-3">
+                    <div className="text-[11px] text-[var(--text-muted)]">Gas price</div>
+                    <div className="mt-0.5 font-mono-num text-sm font-semibold text-[var(--text-primary)]">
+                      {liveQms.gasPriceGwei ? `${liveQms.gasPriceGwei} Gwei` : '—'}
+                    </div>
+                  </div>
+                  <div className="surface-subtle p-3">
+                    <div className="text-[11px] text-[var(--text-muted)]">Transactions</div>
+                    <div className="mt-0.5 font-mono-num text-sm font-semibold text-[var(--text-primary)]">
+                      {liveQms.txCount}
+                    </div>
+                  </div>
+                  <div className="surface-subtle p-3">
+                    <div className="text-[11px] text-[var(--text-muted)]">Latency</div>
+                    <div className="mt-0.5 font-mono-num text-sm font-semibold text-[var(--text-primary)]">
+                      {liveQms.latencyMs !== null ? `${liveQms.latencyMs} ms` : '—'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-6 pt-4 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    icon={
+                      <RefreshCw
+                        className={`w-3.5 h-3.5 ${isRefreshingLive ? 'animate-spin' : ''}`}
+                      />
+                    }
+                    onClick={() => refreshLiveQms()}
+                  >
+                    Refresh
+                  </Button>
+                  <a
+                    href={QMS_NETWORK_CONFIG.faucetUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[10px] text-xs font-medium bg-[#16A878] hover:bg-[#139368] text-white transition-colors"
+                  >
+                    <Droplets className="w-3.5 h-3.5" /> Faucet
+                  </a>
+                  {vaultRecord && (
+                    <a
+                      href={addressExplorerUrl(vaultRecord.displayAddress)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[10px] text-xs font-medium border border-[var(--border-strong)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)] transition-colors"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" /> QMSScan
+                    </a>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setNetworkMode('demo')}
+                  className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                >
+                  Open sample vault view →
+                </button>
+              </div>
+            </Card>
+
+            {/* Right Column: Security Posture */}
+            <Card padding="lg" className="lg:col-span-4 flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-4">
+                  <span className="text-xs font-medium uppercase tracking-[0.06em] text-[var(--text-secondary)]">
+                    Security Posture
+                  </span>
+                  <Badge tone={settings.emergencyFrozen ? 'danger' : activeAlertsCount > 0 ? 'warn' : 'mint'}>
+                    {settings.emergencyFrozen
+                      ? 'Frozen'
+                      : activeAlertsCount > 0
+                      ? `${activeAlertsCount} Alert${activeAlertsCount > 1 ? 's' : ''}`
+                      : 'OK'}
+                  </Badge>
+                </div>
+
+                <div className="flex items-center gap-4">
+                  <ScoreRing score={walletHealthScore} size={78} strokeWidth={7} label="Health" />
+                  <div className="min-w-0">
+                    <div className="font-display text-base font-bold text-[var(--text-primary)]">
+                      {walletHealthScore >= 75
+                        ? 'Strong'
+                        : walletHealthScore >= 50
+                        ? 'Review needed'
+                        : 'Action needed'}
+                    </div>
+                    <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
+                      Backup, approvals, vault split, and Safe Mode status.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-5 space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSecuritySubTab('quantum');
+                      setActiveTab('security');
+                    }}
+                    className="w-full surface-subtle p-3 flex items-center justify-between gap-3 hover:border-[var(--border-strong)] transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2.5 text-xs font-medium text-[var(--text-primary)]">
+                      <Cpu className="w-4 h-4 text-[#16A878]" />
+                      Account signing
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-xs text-[var(--text-secondary)]">
+                      ECDSA <ChevronRight className="w-3.5 h-3.5" />
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('vault')}
+                    className="w-full surface-subtle p-3 flex items-center justify-between gap-3 hover:border-[var(--border-strong)] transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2.5 text-xs font-medium text-[var(--text-primary)]">
+                      <Vault className="w-4 h-4 text-[#16A878]" />
+                      Protected Vault
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-xs text-[var(--text-secondary)]">
+                      Local preview <ChevronRight className="w-3.5 h-3.5" />
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSecuritySubTab('recovery');
+                      setActiveTab('security');
+                    }}
+                    className="w-full surface-subtle p-3 flex items-center justify-between gap-3 hover:border-[var(--border-strong)] transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2.5 text-xs font-medium text-[var(--text-primary)]">
+                      <ShieldCheck className="w-4 h-4 text-[#16A878]" />
+                      Encrypted backup
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-xs text-[var(--text-secondary)]">
+                      Export JSON <ChevronRight className="w-3.5 h-3.5" />
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="mt-5 pt-4 border-t border-[var(--border-subtle)] grid grid-cols-2 gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setActiveTab('explore')}
+                  icon={<ShieldCheck className="w-3.5 h-3.5" />}
+                >
+                  Approvals
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setSecuritySubTab('controls');
+                    setActiveTab('security');
+                  }}
+                  icon={<Shield className="w-3.5 h-3.5" />}
+                >
+                  Safe Mode
+                </Button>
+              </div>
+            </Card>
+          </div>
+
+          {/* Live Recent On-Chain Transactions */}
+          <Card padding="none" className="overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border-subtle)]">
+              <div>
+                <h2 className="font-display text-[15px] font-bold text-[var(--text-primary)]">
+                  Recent On-Chain Activity
+                </h2>
+                <p className="text-[11.5px] text-[var(--text-secondary)]">
+                  Transactions broadcast from this wallet on QMS Testnet (19480)
+                </p>
+              </div>
               {vaultRecord && (
                 <a
                   href={addressExplorerUrl(vaultRecord.displayAddress)}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[10px] text-xs font-medium border border-[var(--border-strong)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)] transition-colors"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[#16A878] hover:underline"
                 >
-                  <ExternalLink className="w-3.5 h-3.5" /> QMSScan
+                  Full history <ExternalLink className="w-3.5 h-3.5" />
                 </a>
               )}
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => setNetworkMode('demo')}
-              >
-                Demo View
-              </Button>
             </div>
-          </div>
-        </Card>
-      )}
-
-      {/* Hero Balance + Security Status Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+            {visibleTransactions.length === 0 ? (
+              <div className="px-5 py-10 text-center">
+                <p className="text-sm font-semibold text-[var(--text-primary)]">
+                  No on-chain transactions yet
+                </p>
+                <p className="mt-1 text-xs text-[var(--text-secondary)] max-w-sm mx-auto">
+                  Claim test QMS from the official faucet, then send a transfer from the Transfer
+                  tab to see live hashes here.
+                </p>
+                <div className="mt-4 flex justify-center gap-2">
+                  <a
+                    href={QMS_NETWORK_CONFIG.faucetUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-[10px] text-xs font-medium bg-[#16A878] hover:bg-[#139368] text-white transition-colors"
+                  >
+                    <Droplets className="w-3.5 h-3.5" /> Get Test QMS
+                  </a>
+                  <Button size="sm" variant="secondary" onClick={() => setActiveTab('transfer')}>
+                    Open Transfer
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="divide-y divide-[var(--border-subtle)]">
+                {visibleTransactions.map((tx) => (
+                  <button
+                    key={tx.id}
+                    type="button"
+                    onClick={() => setSelectedTx(tx)}
+                    className="w-full px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[var(--bg-surface-subtle)]/70 transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-8 h-8 rounded-[10px] border bg-[var(--accent-soft)] border-[#16A878]/25 text-[#16A878] flex items-center justify-center shrink-0">
+                        <ArrowUpRight className="w-3.5 h-3.5" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[13px] font-semibold text-[var(--text-primary)] truncate">
+                          Sent {tx.tokenSymbol}
+                        </div>
+                        <div className="text-[11px] text-[var(--text-secondary)] font-mono-num truncate">
+                          To {shortenAddress(tx.counterparty, 8, 6)} · {formatTime(tx.timestamp)}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="text-[13px] font-semibold text-[var(--text-primary)] tabular-nums">
+                        -{tx.amount.toLocaleString()} {tx.tokenSymbol}
+                      </div>
+                      <div className="text-[11px] text-[#16A878]">Confirmed</div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </Card>
+        </>
+      ) : (
+        <>
+          {/* Sample / Decoy Portfolio View */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
         {/* Main Balance Card */}
         <Card padding="lg" className="lg:col-span-8 flex flex-col justify-between">
           <div>
@@ -466,7 +724,7 @@ export const DashboardPage: React.FC = () => {
                 className="w-full surface-subtle p-3 flex items-center justify-between gap-3 hover:border-[var(--border-strong)] transition-colors cursor-pointer"
               >
                 <span className="flex items-center gap-2.5 text-xs font-medium text-[var(--text-primary)]">
-                  <Sparkles className="w-4 h-4 text-[#B8F3D8]" />
+                  <Cpu className="w-4 h-4 text-[#B8F3D8]" />
                   Quantum Readiness
                 </span>
                 <span className="inline-flex items-center gap-1 text-xs text-[var(--text-secondary)] tabular-nums">
@@ -690,13 +948,19 @@ export const DashboardPage: React.FC = () => {
           </div>
         </Card>
       </div>
+        </>
+      )}
 
       {/* Transaction Detail Modal */}
       <Modal
         open={Boolean(selectedTx)}
         onClose={() => setSelectedTx(null)}
         title="Transaction Details"
-        subtitle="Simulated preview record — not broadcast to live mainnet."
+        subtitle={
+          selectedTx?.isDemo
+            ? 'Local sample record — not broadcast on-chain.'
+            : 'Confirmed on QMS Testnet (Chain ID 19480).'
+        }
       >
         {selectedTx && (
           <div className="space-y-4">
@@ -716,7 +980,9 @@ export const DashboardPage: React.FC = () => {
                   ? 'Caution'
                   : 'Low Risk'}
               </Badge>
-              <Badge tone="demo">Demo Record</Badge>
+              <Badge tone={selectedTx.isDemo ? 'demo' : 'mint'}>
+                {selectedTx.isDemo ? 'Sample' : 'On-Chain'}
+              </Badge>
             </div>
             <div className="surface-subtle p-4 space-y-2.5 text-xs">
               <div className="flex justify-between gap-2">
@@ -726,7 +992,9 @@ export const DashboardPage: React.FC = () => {
                 </span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-[var(--text-secondary)]">Simulated Amount</span>
+                <span className="text-[var(--text-secondary)]">
+                  {selectedTx.isDemo ? 'Sample Amount' : 'Amount'}
+                </span>
                 <span className="font-semibold text-[var(--text-primary)] tabular-nums">
                   {selectedTx.amount > 0
                     ? `${selectedTx.amount} ${selectedTx.tokenSymbol}`
@@ -734,7 +1002,9 @@ export const DashboardPage: React.FC = () => {
                 </span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-[var(--text-secondary)]">Estimated Fee</span>
+                <span className="text-[var(--text-secondary)]">
+                  {selectedTx.isDemo ? 'Estimated Fee' : 'Gas Paid'}
+                </span>
                 <span className="font-mono-num text-[var(--text-primary)]">
                   {selectedTx.networkFeeQms} QMS
                 </span>

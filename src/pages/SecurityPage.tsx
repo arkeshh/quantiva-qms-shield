@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Cpu,
+  Download,
   KeyRound,
   Lock,
   Plus,
@@ -12,7 +13,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   Smartphone,
-  Sparkles,
   Trash2,
   UserCheck,
   Users,
@@ -315,14 +315,13 @@ export const SecurityPage: React.FC = () => {
         <div className="space-y-4">
           <NoticeBanner
             tone="warn"
-            title="Honest Quantum-Readiness Disclosure"
+            title="Account signing status"
             icon={<AlertTriangle className="w-4 h-4" />}
           >
-            QMS Network&apos;s testnet uses <strong>Proof-of-Useful-Work (PoUW)</strong> with{' '}
-            <strong>hybrid ML-DSA-44 + Ed25519 network finality</strong>. However, this wallet&apos;s
-            user-account signing is still <strong>classical EVM ECDSA (secp256k1)</strong> — so
-            user accounts are <strong>not yet quantum-safe</strong> until post-quantum smart
-            accounts are implemented and audited.
+            QMS Testnet uses <strong>Proof-of-Useful-Work (PoUW)</strong> with{' '}
+            <strong>hybrid ML-DSA-44 + Ed25519 finality</strong>. This wallet still signs user
+            transactions with <strong>classical ECDSA (secp256k1)</strong>, so accounts are not
+            yet quantum-safe until post-quantum smart-account validators are enabled.
           </NoticeBanner>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -388,12 +387,12 @@ export const SecurityPage: React.FC = () => {
           <Card padding="lg">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-[#B8F3D8]" />
+                <Cpu className="w-4 h-4 text-[#16A878]" />
                 <h2 className="font-display text-[15px] font-bold text-[var(--text-primary)]">
-                  Quantum Threat Simulator
+                  Signature Scheme Comparison
                 </h2>
               </div>
-              <Badge tone="demo">Educational Simulation Only</Badge>
+              <Badge tone="neutral">Architecture</Badge>
             </div>
             <p className="text-xs text-[var(--text-secondary)] mb-4">
               Compare how different wallet signature architectures respond conceptually to future
@@ -449,6 +448,29 @@ export const SecurityPage: React.FC = () => {
               {!vaultRecord?.recoveryBackedUp && (
                 <Button size="sm" className="mt-3" fullWidth onClick={markRecoveryBackedUp}>
                   Mark Offline Backup Complete
+                </Button>
+              )}
+              {vaultRecord && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  fullWidth
+                  className="mt-2.5"
+                  icon={<Download className="w-3.5 h-3.5" />}
+                  onClick={() => {
+                    const blob = new Blob([JSON.stringify(vaultRecord, null, 2)], {
+                      type: 'application/json',
+                    });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `quantiva-vault-${vaultRecord.displayAddress.slice(0, 8)}.json`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    notify('Encrypted AES-256-GCM vault backup downloaded.', 'emerald');
+                  }}
+                >
+                  Export Encrypted Backup (.json)
                 </Button>
               )}
             </Card>

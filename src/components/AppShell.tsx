@@ -184,7 +184,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     tone="demo"
                     icon={<span className="w-1.5 h-1.5 rounded-full bg-[#d99b26]" />}
                   >
-                    Demo Preview Data
+                    Sample Data
                   </Badge>
                 )}
               </button>
@@ -233,30 +233,20 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </div>
         </header>
 
-        {/* Honest Demo Transparency Strip */}
-        {settings.showDemoBanner && (
+        {/* Only show banner when explicitly viewing sample data or if freeze is active */}
+        {networkMode === 'demo' && settings.showDemoBanner && (
           <div className="px-4 sm:px-6 lg:px-8 pt-3">
             <div className="flex items-center justify-between gap-3 px-3.5 py-2 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] text-[11.5px] text-[var(--text-secondary)]">
               <div className="flex items-start sm:items-center gap-2 min-w-0">
-                <Info className="w-3.5 h-3.5 shrink-0 text-[#16A878] mt-0.5 sm:mt-0" />
+                <Info className="w-3.5 h-3.5 shrink-0 text-[#d99b26] mt-0.5 sm:mt-0" />
                 <span className="leading-snug">
-                  {networkMode === 'testnet' ? (
-                    <>
-                      <strong>Live QMS Testnet (Chain ID 19480):</strong> Native QMS balance, block
-                      height, gas & sends connect directly to <code>rpc.testnet.qms.finance</code>.
-                      Vault time-locks & Guardian alerts remain simulated pending smart contracts.
-                    </>
-                  ) : (
-                    <>
-                      <strong>Demo Preview Mode:</strong> Showing sample balances & telemetry.
-                      Click the badge above to switch back to live <strong>QMS Testnet</strong>.
-                    </>
-                  )}
+                  Sample data view. Switch to <strong>QMS Testnet</strong> in the header for live
+                  chain balances.
                 </span>
               </div>
               <button
                 onClick={() => updateSettings({ showDemoBanner: false })}
-                aria-label="Dismiss preview notice"
+                aria-label="Dismiss notice"
                 className="p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
               >
                 <X className="w-3.5 h-3.5" />

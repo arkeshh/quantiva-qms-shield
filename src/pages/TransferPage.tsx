@@ -5,6 +5,7 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   CheckCircle2,
+  ClipboardPaste,
   Copy,
   Droplets,
   ExternalLink,
@@ -74,6 +75,36 @@ export const TransferPage: React.FC = () => {
   const [lastLiveTx, setLastLiveTx] = useState<{ txHash: string; explorerUrl: string } | null>(null);
 
   const isLiveQmsSend = networkMode === 'testnet' && txKind === 'send' && tokenSymbol === 'QMS';
+  const activeAvailableBalance = isLiveQmsSend ? liveQms.balanceQms : selectedToken.spending;
+  const numericAmount = Number(amount);
+  const hasValidAmount = Number.isFinite(numericAmount) && numericAmount > 0;
+  const estimatedLiveFee = isLiveQmsSend
+    ? (Number(liveQms.gasPriceGwei || '0.1') * 21000) / 1e9
+    : 0;
+  const balanceAfterSend =
+    hasValidAmount && txKind === 'send'
+      ? Math.max(0, activeAvailableBalance - numericAmount - estimatedLiveFee)
+      : activeAvailableBalance;
+
+  const handlePasteAddress = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text) {
+        setRecipient(text.trim());
+        setError('');
+      }
+    } catch {
+      notify('Clipboard access blocked. Paste manually with Ctrl+V.', 'warn');
+    }
+  };
+
+  const applyPreset = (ratio: number) => {
+    if (activeAvailableBalance <= 0) return;
+    const reserve = isLiveQmsSend && ratio === 1 ? estimatedLiveFee * 1.2 : 0;
+    const val = Math.max(0, activeAvailableBalance * ratio - reserve);
+    setAmount(val > 0 ? Number(val.toFixed(6)).toString() : '0');
+    setError('');
+  };
 
   const selectedToken = tokens.find((t) => t.symbol === tokenSymbol) ?? tokens[0];
   const receiveAddress =
@@ -305,24 +336,39 @@ export const TransferPage: React.FC = () => {
                     </div>
                   </div>
                 ) : (
-                  <Input
-                    label={txKind === 'approve' ? 'Approval Allowance' : 'Amount'}
-                    type="number"
-                    step="any"
-                    placeholder="0.00"
-                    value={amount}
-                    onChange={(e) => {
-                      setAmount(e.target.value);
-                      setError('');
-                    }}
-                    hint={
-                      amount && Number(amount) > 0
-                        ? `≈ $${(Number(amount) * selectedToken.priceUsd).toLocaleString(undefined, {
-                            maximumFractionDigits: 2,
-                          })}`
-                        : `Vaulted (${selectedToken.vaulted} ${selectedToken.symbol}) is protected from spending.`
-                    }
-                  />
+                  <div>
+                    <Input
+                      label={txKind === 'approve' ? 'Approval Allowance' : 'Amount'}
+                      type="number"
+                      step="any"
+                      placeholder="0.00"
+                      value={amount}
+                      onChange={(e) => {
+                        setAmount(e.target.value);
+                        setError('');
+                      }}
+                    />
+                    {txKind === 'send' && (
+                      <div className="mt-1.5 flex items-center gap-1.5">
+                        {[
+                          { label: '25%', ratio: 0.25 },
+                          { label: '50%', ratio: 0.5 },
+                          { label: '75%', ratio: 0.75 },
+                          { label: 'Max', ratio: 1 },
+                        ].map((p) => (
+                          <button
+                            key={p.label}
+                            type="button"
+                            onClick={() => applyPreset(p.ratio)}
+                            disabled={activeAvailableBalance <= 0}
+                            className="px-2 py-0.5 rounded-[7px] text-[10.5px] font-medium border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-40 cursor-pointer transition-colors"
+                          >
+                            {p.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 )}
               </div>
 
@@ -334,21 +380,67 @@ export const TransferPage: React.FC = () => {
                     onChange={(e) => setIsUnlimited(e.target.checked)}
                     className="accent-[#16A878]"
                   />
-                  Simulate an unlimited token approval warning
+                  Test an unlimited token approval warning
                 </label>
               )}
 
-              <Input
-                label={txKind === 'approve' ? 'Spender Contract Address' : 'Recipient Address'}
-                placeholder="0x..."
-                value={recipient}
-                onChange={(e) => {
-                  setRecipient(e.target.value);
-                  setError('');
-                }}
-                error={error}
-                className="font-mono-num"
-              />
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-medium text-[var(--text-secondary)]">
+                    {txKind === 'approve' ? 'Spender Contract Address' : 'Recipient Address'}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handlePasteAddress}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[#16A878] hover:underline cursor-pointer"
+                  >
+                    <ClipboardPaste className="w-3 h-3" /> Paste
+                  </button>
+                </div>
+                <Input
+                  placeholder="0x..."
+                  value={recipient}
+                  onChange={(e) => {
+                    setRecipient(e.target.value);
+                    setError('');
+                  }}
+                  error={error}
+                  className="font-mono-num"
+                />
+              </div>
+
+              {/* Live Balance After Transfer Preview */}
+              {txKind === 'send' && (
+                <div className="surface-subtle p-3.5 text-xs space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[var(--text-secondary)]">Available</span>
+                    <span className="font-mono-num text-[var(--text-primary)]">
+                      {activeAvailableBalance.toLocaleString(undefined, {
+                        maximumFractionDigits: 6,
+                      })}{' '}
+                      {tokenSymbol}
+                    </span>
+                  </div>
+                  {hasValidAmount && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-[var(--text-secondary)]">After this transfer</span>
+                      <span
+                        className={`font-mono-num font-semibold ${
+                          numericAmount > activeAvailableBalance
+                            ? 'text-[var(--danger-text)]'
+                            : 'text-[var(--accent-text)]'
+                        }`}
+                      >
+                        {numericAmount > activeAvailableBalance
+                          ? 'Insufficient balance'
+                          : `${balanceAfterSend.toLocaleString(undefined, {
+                              maximumFractionDigits: 6,
+                            })} ${tokenSymbol}`}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Quick-fill Test Scenarios */}
               <div>

@@ -72,7 +72,7 @@ export const ExplorePage: React.FC = () => {
       <SectionHeader
         title="DApp Security Center"
         description="Inspect connected websites, check contract reputation, manage trusted apps, and revoke risky token approvals."
-        badge={<Badge tone="demo">Preview Registry</Badge>}
+        badge={<Badge tone="neutral">Local list</Badge>}
       />
 
       {/* Core Concept Distinction */}
@@ -201,7 +201,7 @@ export const ExplorePage: React.FC = () => {
                     icon={<Trash2 className="w-3.5 h-3.5" />}
                     onClick={() => revokeApproval(ap.id)}
                   >
-                    Revoke (Demo)
+                    Revoke
                   </Button>
                 )}
               </div>

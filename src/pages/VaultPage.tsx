@@ -122,8 +122,8 @@ export const VaultPage: React.FC = () => {
     <div className="space-y-5 sm:space-y-6 animate-fade-in">
       <SectionHeader
         title="Protected Vault"
-        description="Separate long-term reserves from daily spending funds with time-locks, withdrawal cooling-off delays, guardian approvals, and emergency freeze."
-        badge={<Badge tone="demo">Simulated State Machine</Badge>}
+        description="Separate long-term reserves from daily spending funds with time-locks, withdrawal delays, guardian approvals, and emergency freeze."
+        badge={<Badge tone="neutral">Local preview</Badge>}
         action={
           <>
             <Button
@@ -196,7 +196,7 @@ export const VaultPage: React.FC = () => {
               Vault Locks & Withdrawal Queue
             </h2>
             <p className="text-[11.5px] text-[var(--text-secondary)]">
-              On-chain time-lock enforcement requires QMS smart-account deployment (Phase 2+).
+              On-chain enforcement pending QMS smart-contract deployment.
             </p>
           </div>
         </div>
